@@ -32,10 +32,12 @@
       let raw = [];
       try { raw = navigator.getGamepads ? Array.from(navigator.getGamepads()) : []; } catch (e) { raw = []; }
       this.pads = raw.filter(Boolean).map((g) => ({ axes: g.axes.slice(), buttons: g.buttons.map((b) => b.pressed) }));
+      if (PP.remote) PP.remote.beginFrame();
     }
     endFrame() {
       this.just.clear();
       this.padPrev = this.pads.map((p) => p.buttons.slice());
+      if (PP.remote) PP.remote.endFrame();
     }
     padJust(i, b) {
       const p = this.pads[i];
@@ -63,6 +65,11 @@
         pick = pick || this.padJust(index, 0);
         use = use || !!p.buttons[2];
         dash = dash || this.padJust(index, 1);
+      }
+      const r = PP.remote && PP.remote.input(index); // celular usado como controle
+      if (r) {
+        if (r.mx || r.my) { mx = r.mx; my = r.my; }
+        pick = pick || r.pick; use = use || r.use; dash = dash || r.dash;
       }
       return { mx, my, pick, use, dash };
     }

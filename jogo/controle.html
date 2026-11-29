@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1e2a36">
+<title>Controle · Panela de Pressão</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@700;800&display=swap">
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #1e2a36; --panel: #fff8ec; --ink: #2a211c; --muted: #9fb3c6; --line: #33465a;
+    --me: #e4573d; --tomato: #e24b3b; --gold: #ffd24a; --mint: #3dbf8f;
+    --display: "Baloo 2", "Trebuchet MS", system-ui, sans-serif;
+    --body: Nunito, "Segoe UI", system-ui, sans-serif;
+  }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--bg); color: #fff; font-family: var(--body); overflow: hidden;
+    touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+    padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+    box-sizing: border-box;
+  }
+  .app { height: 100%; display: grid; grid-template-rows: auto 1fr; }
+  header { display: flex; align-items: center; gap: 10px; padding: 10px max(16px, env(safe-area-inset-left, 0px)); }
+  .badge { width: 40px; height: 40px; border-radius: 50%; background: var(--me); display: grid; place-items: center; font: 800 16px var(--display); flex: none; box-shadow: 0 3px 0 rgba(0,0,0,.35); }
+  .who { flex: 1; min-width: 0; }
+  .who b { font: 800 20px var(--display); display: block; line-height: 1; }
+  .who small { color: var(--muted); font-weight: 700; font-size: 13px; }
+  .tiny { font: 800 14px var(--display); border: 0; border-radius: 12px; padding: 8px 12px; background: #33465a; color: #fff; }
+  .pad { position: relative; display: grid; grid-template-columns: 1fr 1fr; min-height: 0; }
+  .stick-zone { position: relative; border-right: 1px dashed #33465a; }
+  .stick-hint { position: absolute; inset: 0; display: grid; place-items: center; color: #5d7286; font: 800 15px var(--display); text-align: center; pointer-events: none; }
+  .stick-base { position: absolute; width: 150px; height: 150px; margin: -75px 0 0 -75px; border-radius: 50%; background: rgba(255,255,255,.07); border: 3px solid rgba(255,255,255,.18); pointer-events: none; }
+  .stick-knob { position: absolute; width: 70px; height: 70px; margin: -35px 0 0 -35px; border-radius: 50%; background: var(--me); box-shadow: 0 4px 0 rgba(0,0,0,.35); pointer-events: none; }
+  .buttons { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 14px; padding: 14px max(16px, env(safe-area-inset-right, 0px)) 18px 14px; }
+  .btn {
+    border: 0; border-radius: 26px; font: 800 24px var(--display); color: #fff; display: grid; place-items: center; align-content: center; gap: 2px;
+    box-shadow: 0 6px 0 rgba(0,0,0,.35); transition: transform .05s; min-height: 0;
+  }
+  .btn small { font: 700 12px var(--body); opacity: .85; }
+  .btn.down { transform: translateY(4px); box-shadow: 0 2px 0 rgba(0,0,0,.35); filter: brightness(1.15); }
+  #b-pick { background: var(--mint); grid-row: 1 / 3; grid-column: 2; font-size: 30px; }
+  #b-use { background: #3b7fc4; }
+  #b-dash { background: #7b5cc4; }
+  .overlay { position: absolute; inset: 0; background: rgba(18,26,34,.94); display: grid; place-items: center; padding: 16px; z-index: 5; }
+  .card { box-sizing: border-box; background: var(--panel); color: var(--ink); border-radius: 22px; padding: 22px; width: min(440px, 100%); display: grid; gap: 14px; text-align: center; box-shadow: 0 6px 0 #c9b391; }
+  .card h2 { font: 800 28px var(--display); margin: 0; line-height: 1.1; text-wrap: balance; }
+  .card p { margin: 0; font-weight: 700; color: #6d5f52; line-height: 1.45; }
+  .card .stack { display: grid; gap: 10px; }
+  .card button { font: 800 20px var(--display); border: 0; border-radius: 14px; padding: 12px; background: #efe2cb; color: var(--ink); box-shadow: 0 4px 0 #cdb894; }
+  .card button.primary { background: var(--tomato); color: #fff; box-shadow: 0 4px 0 #b8382c; font-size: 22px; }
+  .card input { font: 800 34px var(--display); text-align: center; letter-spacing: .3em; text-transform: uppercase; border: 2px solid #d8c7a8; border-radius: 14px; padding: 8px; width: 100%; box-sizing: border-box; color: var(--ink); background: #fff; }
+  .rotate { display: none; }
+  /* Em pé: joystick à esquerda e botões à direita, ao alcance dos polegares (metade de baixo). */
+  @media (orientation: portrait) {
+    .buttons { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr 1.4fr; align-self: end; height: min(62%, 520px); padding-left: 10px; }
+    #b-pick { grid-row: 3; grid-column: 1; }
+    .btn small { display: none; }
+    .stick-hint { align-items: end; padding-bottom: 30%; }
+    .rotate { display: block; color: var(--muted); font-size: 12px; font-weight: 700; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="badge" id="badge">?</div>
+    <div class="who"><b id="name">Controle</b><small id="status">Conectando...</small></div>
+    <button class="tiny" id="b-full">Tela cheia</button>
+    <button class="tiny" id="b-pause" hidden>Pausa</button>
+  </header>
+  <main class="pad" id="pad">
+    <div class="stick-zone" id="stick">
+      <div class="stick-hint">Arraste aqui<br>para andar<span class="rotate"><br>Dica: deite o celular</span></div>
+      <div class="stick-base" id="stick-base" hidden></div>
+      <div class="stick-knob" id="stick-knob" hidden></div>
+    </div>
+    <div class="buttons">
+      <button class="btn" id="b-use">Usar<small>segure: cortar, lavar, extintor</small></button>
+      <button class="btn" id="b-dash">Correr</button>
+      <button class="btn" id="b-pick">Pegar<small>soltar · entregar</small></button>
+    </div>
+
+    <div class="overlay" id="ov-join" hidden>
+      <form class="card" id="join-form">
+        <h2>Entrar na sala</h2>
+        <p>Digite o código de 4 letras que aparece na TV.</p>
+        <input id="join-code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Código da sala">
+        <button class="primary" type="submit">Entrar</button>
+      </form>
+    </div>
+    <div class="overlay" id="ov-msg" hidden>
+      <div class="card">
+        <h2 id="msg-title"></h2>
+        <p id="msg-text"></p>
+        <div class="stack" id="msg-actions"></div>
+      </div>
+    </div>
+  </main>
+</div>
+<script src="vendor/peerjs.min.js"></script>
+<script src="src/data/characters.js"></script>
+<script src="src/net/transport.js"></script>
+<script src="src/controller/controller.js"></script>
+</body>
+</html>

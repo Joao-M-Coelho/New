@@ -17,7 +17,28 @@ Personagens, nomes, arte, sons e mapas são originais.
 | Correr (dash) | Shift | Shift esq. | J | B |
 | Pausa | Esc | Esc | Esc | Start |
 
-P3 e P4 jogam com gamepad.
+P3 e P4 jogam com gamepad ou celular.
+
+## Jogar na TV box com celulares como controle
+
+1. Na TV box, abra o endereço do jogo no navegador (Chrome ou outro atualizado)
+   e escolha **Jogar na TV com celulares** com o controle remoto (setas + OK).
+2. Cada jogador aponta a câmera do celular para o QR code (ou abre
+   `controle.html` e digita o código de 4 letras). Até 4 celulares: P1 a P4.
+3. Aperte **Começar** na TV ou em qualquer celular.
+
+O celular vira um controle com joystick (arraste no lado esquerdo) e os botões
+**Pegar**, **Usar** (segurar) e **Correr**. Ele vibra nas ações do jogador e em
+eventos da cozinha (entrega, pedido perdido, fogo), mostra a latência e traz os
+menus de pausa e resultado. Se um celular cair no meio da partida, o jogo pausa
+e o celular volta para a mesma vaga ao reconectar.
+
+A conexão é WebRTC direta entre celular e TV (biblioteca PeerJS, em `vendor/`).
+O servidor público gratuito do PeerJS só apresenta os aparelhos; depois o tráfego
+vai direto pela Wi-Fi. TV e celulares devem estar na mesma rede. O jogo precisa
+estar hospedado num endereço HTTPS (a pasta `dist/` gerada pelo build).
+Para usar um servidor de pareamento próprio, acrescente ao endereço
+`?peerHost=...&peerPort=...&peerPath=...`.
 
 ## Estado atual: fases 1-1 e 1-2 completas e testadas
 
@@ -52,7 +73,9 @@ src/
            stations.js (cozimento, retorno de pratos) · orders.js (pedidos, combo, pontos)
            session.js (GameManager da partida, timer, resultado)
   render/  renderer.js (cozinha e HUD)
-  ui/      screens.js (menu, pausa, resultado)
+  net/     transport.js (WebRTC/PeerJS ou canal local) · remote.js (sala da TV, vagas, vibração)
+  controller/ controller.js (controle no celular, usado por controle.html)
+  ui/      screens.js (menu, pausa, resultado, sala da TV, navegação por controle remoto)
   main.js  (laço de passo fixo 1/60 s)
 ```
 
@@ -65,7 +88,8 @@ estrela por número de jogadores. Nenhuma lógica precisa mudar.
 ## Testes
 
 ```
-node tests/game.test.js
+npm test               # jogo (49) + modo TV com 5 celulares emulados (15)
+npm install && npm run test:webrtc   # modo TV pelo WebRTC real, com servidor de pareamento local
 ```
 
 49 testes de ponta a ponta no Chromium (Playwright), com eventos de teclado
@@ -77,7 +101,7 @@ propagação e extinção do fogo. Inclui partidas inteiras jogadas por um robô
 que anda pelo mapa com busca de caminho (`tests/bot.js`), usado também para
 calibrar as metas de estrela.
 
-`node tools/build.js` gera as versões de arquivo único em `dist/`.
+`npm run build` gera `dist/`: `index.html` e `controle.html` prontos para hospedar.
 
 ## Próximos passos
 

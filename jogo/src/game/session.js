@@ -18,7 +18,7 @@
       this.result = null; this.burning = 0;
     }
     // ---- feedback ----
-    sfx(n) { if (this.audio) this.audio.play(n); }
+    sfx(n) { if (this.audio) this.audio.play(n); if (PP.remote && !this.preview) PP.remote.feel(n, this.actor); }
     float(x, y, text, color, scale = 1) { this.floaters.push({ x, y, text, color, scale, life: 1.2, max: 1.2 }); }
     banner(text, color) { const same = this.banners.find((b) => b.text === text); if (same) { same.life = 1.8; return; } this.banners.push({ text, color, life: 1.8 }); if (this.banners.length > 3) this.banners.shift(); }
     deny(x, y, text) {
@@ -62,8 +62,10 @@
       const busy = new Set();
       for (let i = 0; i < n; i++) {
         const p = this.players[i];
+        this.actor = p; // quem causou o efeito (para a vibração no celular certo)
         if (inputs[i].pick) PP.interaction.pick(p, this);
         if (inputs[i].use) PP.interaction.use(p, this, dt, busy); else p.working = null;
+        this.actor = null;
       }
       PP.stations.update(this, dt);
       this.orders.update(dt);

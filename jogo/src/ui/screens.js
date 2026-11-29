@@ -22,6 +22,11 @@
       $('btn-again').addEventListener('click', () => this.start());
       $('btn-menu').addEventListener('click', () => this.menu());
       $('btn-next').addEventListener('click', () => { this.app.levelIndex++; this.start(); });
+      $('btn-tv').addEventListener('click', () => { PP.remote.open(); this.menu(); });
+      $('btn-tv-exit').addEventListener('click', () => { PP.remote.close(); this.menu(); });
+      $('btn-tv-start').addEventListener('click', () => this.startTV());
+      $('btn-tv-level').addEventListener('click', () => this.cycleLevel());
+      this.spatialNav();
       $('btn-sound').addEventListener('click', () => {
         const on = !app.audio.enabled; app.audio.enabled = on;
         PP.save.data.settings.sound = on; PP.save.store();
@@ -35,7 +40,7 @@
       this.setPlayers(1);
       this.menu();
     },
-    show(id) { ['menu', 'pause', 'results'].forEach((s) => ($(s).hidden = s !== id)); },
+    show(id) { ['menu', 'pause', 'results', 'tv'].forEach((s) => ($(s).hidden = s !== id)); },
     setPlayers(n) {
       this.players = n;
       document.querySelectorAll('[data-players]').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.players === n)));
@@ -90,16 +95,96 @@
     },
     menu() {
       this.app.toMenu();
+      if (PP.remote.active) { this.show('tv'); this.renderTV(); PP.remote.changed(); setTimeout(() => $('btn-tv-start').focus(), 0); return; }
       this.show('menu');
       this.setPlayers(this.players);
       $('btn-start').focus();
     },
+    canNext() {
+      const i = this.app.levelIndex;
+      return i + 1 < PP.data.levels.length && this.unlocked(i + 1);
+    },
+    cycleLevel() {
+      const n = PP.data.levels.length;
+      for (let k = 1; k <= n; k++) { const i = (this.app.levelIndex + k) % n; if (this.unlocked(i)) { this.app.levelIndex = i; break; } }
+      this.app.toMenu(); this.renderTV(); PP.remote.changed();
+    },
+    // Começa a partida com um jogador por celular conectado (vagas compactadas em P1, P2...).
+    startTV() {
+      const R = PP.remote;
+      if (!R.count()) { this.renderTV('Conecte pelo menos um celular.'); return; }
+      const inGame = this.app.session && !this.app.preview;
+      if (!inGame) {
+        const keep = R.slots.filter(Boolean);
+        R.slots = [0, 1, 2, 3].map((i) => keep[i] || null);
+        R.slots.forEach((s, i) => { if (s && s.index !== i) { s.index = i; const look = PP.data.characters[i]; if (s.cid) R.host.send(s.cid, { t: 'welcome', slot: i, name: look.name, color: look.body }); } });
+      }
+      this.players = R.slots.filter(Boolean).length;
+      this.show(null);
+      document.activeElement && document.activeElement.blur();
+      this.app.start(this.app.levelIndex, this.players);
+      R.changed();
+    },
+    renderTV(msg) {
+      const R = PP.remote;
+      if (!R.active || $('tv').hidden) return;
+      $('tv-code').textContent = R.code || '····';
+      if (R.code && this.qrFor !== R.code) {
+        this.qrFor = R.code;
+        const url = R.controllerURL();
+        $('tv-url').textContent = url;
+        try { const qr = window.qrcode(0, 'M'); qr.addData(url); qr.make(); $('tv-qr').innerHTML = qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); }
+        catch (e) { $('tv-qr').textContent = 'Abra o endereço abaixo no celular'; }
+      }
+      $('tv-slots').innerHTML = R.slots.map((s, i) => {
+        const look = PP.data.characters[i];
+        if (!s) return `<div class="slot"><span class="dot">P${i + 1}</span><div><b>Vaga livre</b><small>Esperando celular</small></div></div>`;
+        return `<div class="slot on ${s.online ? '' : 'off'}"><span class="dot" style="background:${look.body}">P${i + 1}</span><div><b>${look.name}</b><small>${s.online ? 'Conectado' : 'Sem sinal: reabra o controle'}</small></div></div>`;
+      }).join('');
+      const lv = PP.data.levels[this.app.levelIndex];
+      const n = Math.max(1, R.count());
+      const th = lv.stars[n];
+      $('tv-level').textContent = `Fase ${lv.id} · ${lv.name}  ·  metas ★ ${th[0]} · ★★ ${th[1]} · ★★★ ${th[2]}`;
+      let status = msg || '';
+      if (!status) status = R.error ? R.error : !R.ready ? 'Abrindo a sala...' : R.count() ? `${R.count()} ${R.count() > 1 ? 'jogadores prontos' : 'jogador pronto'}. Aperte Começar na TV ou no celular.` : 'Esperando celulares...';
+      $('tv-status').textContent = status;
+      $('btn-tv-start').disabled = !R.count();
+    },
+    // Navegação com o controle remoto da TV box (setas + OK) entre os botões visíveis.
+    spatialNav() {
+      window.addEventListener('keydown', (e) => {
+        const dirs = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
+        if (this.app.input.capture) return;
+        if (['Escape', 'GoBack', 'BrowserBack', 'Backspace'].includes(e.key) && !$('tv').hidden) { e.preventDefault(); return; }
+        const d = dirs[e.key];
+        if (!d) return;
+        const scr = ['menu', 'pause', 'results', 'tv'].map($).find((el) => !el.hidden);
+        if (!scr) return;
+        const btns = [...scr.querySelectorAll('button')].filter((b) => !b.disabled && !b.hidden && b.offsetParent);
+        if (!btns.length) return;
+        e.preventDefault();
+        const cur = document.activeElement && btns.includes(document.activeElement) ? document.activeElement : null;
+        if (!cur) return btns[0].focus();
+        const a = cur.getBoundingClientRect(), ax = a.x + a.width / 2, ay = a.y + a.height / 2;
+        let best = null, bd = Infinity;
+        for (const b of btns) {
+          if (b === cur) continue;
+          const r = b.getBoundingClientRect(), dx = r.x + r.width / 2 - ax, dy = r.y + r.height / 2 - ay;
+          const along = dx * d[0] + dy * d[1];
+          if (along <= 4) continue;
+          const score = along + Math.abs(dx * d[1] + dy * d[0]) * 2.5;
+          if (score < bd) { bd = score; best = b; }
+        }
+        if (best) best.focus();
+      });
+    },
     start() {
+      if (PP.remote.active) return this.startTV();
       this.show(null);
       document.activeElement && document.activeElement.blur();
       this.app.start(this.app.levelIndex, this.players);
     },
-    showPause(on) { this.show(on ? 'pause' : null); if (on) $('btn-resume').focus(); },
+    showPause(on) { this.show(on ? 'pause' : null); if (on) $('btn-resume').focus(); $('btn-quit').textContent = PP.remote.active ? 'Voltar à sala' : 'Voltar ao menu'; },
     showResults(r) {
       setTimeout(() => {
         const save = PP.save.submit(r.level.id, r.players, r.score, r.stars);
@@ -114,6 +199,7 @@
         const idx = PP.data.levels.indexOf(r.level);
         const hasNext = idx >= 0 && idx + 1 < PP.data.levels.length && this.unlocked(idx + 1);
         $('btn-next').hidden = !hasNext;
+        $('btn-menu').textContent = PP.remote.active ? 'Voltar à sala' : 'Menu';
         if (hasNext && r.stars >= 1 && idx + 1 === PP.data.levels.length - 1 && !this.bestStars(idx + 1)) this.app.audio.play('star');
         $('res-record').textContent = save.isRecord ? 'Novo recorde!' : `Recorde: ${Math.max(save.previous, r.score)} pts`;
         $('res-record').classList.toggle('new', save.isRecord);
@@ -124,6 +210,7 @@
           el.querySelector('small').textContent = r.thresholds[i];
           if (i < r.stars) setTimeout(() => { el.classList.add('on'); this.app.audio.play('star'); }, 350 + i * 380);
         });
+        PP.remote.changed();
         this.resultsReady = false;
         $('btn-again').disabled = $('btn-menu').disabled = $('btn-next').disabled = true;
         this.show('results');

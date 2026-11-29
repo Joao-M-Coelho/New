@@ -76,6 +76,22 @@
   .record { font: 800 16px var(--display); color: var(--muted); }
   .record.new { color: var(--tomato); }
   .stack { display: grid; gap: 10px; }
+  .card.tv { width: min(980px, 100%); }
+  .tv-body { display: grid; grid-template-columns: auto 1fr; gap: 28px; align-items: start; }
+  @media (max-width: 700px) { .tv-body { grid-template-columns: 1fr; } }
+  .qr-box { display: grid; gap: 8px; justify-items: center; }
+  .qr { width: 260px; height: 260px; background: #fff; border-radius: 14px; display: grid; place-items: center; border: 2px solid var(--line); }
+  .qr svg { width: 240px; height: 240px; }
+  .room { font: 800 22px var(--display); letter-spacing: .04em; }
+  .room b { font-size: 40px; color: var(--tomato); letter-spacing: .18em; margin-left: 6px; }
+  .url { font: 700 12px var(--body); color: var(--muted); word-break: break-all; max-width: 260px; text-align: center; }
+  .slots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .slot { display: flex; gap: 10px; align-items: center; border: 2px dashed var(--line); border-radius: 14px; padding: 10px 12px; min-height: 56px; }
+  .slot.on { border-style: solid; background: #fff; }
+  .slot .dot { width: 34px; height: 34px; border-radius: 50%; flex: none; display: grid; place-items: center; color: #fff; font: 800 14px var(--display); background: #d9ccb4; }
+  .slot b { font: 800 18px var(--display); display: block; }
+  .slot small { font-weight: 700; color: var(--muted); }
+  .slot.off small { color: var(--tomato-dark); }
   @media (prefers-reduced-motion: reduce) { .star svg, button { transition: none; } }
 </style>
 </head>
@@ -103,7 +119,35 @@
     <div id="controls" class="controls"></div>
     <div class="row">
       <button class="primary" id="btn-start">Começar turno</button>
+      <button id="btn-tv">Jogar na TV com celulares</button>
       <button id="btn-sound">Som: ligado</button>
+    </div>
+  </div>
+</div>
+
+<div id="tv" class="screen" hidden>
+  <div class="card tv">
+    <div>
+      <h4>Modo TV</h4>
+      <h2>Use o celular como controle</h2>
+      <p class="note">Aponte a câmera do celular para o código. Até 4 jogadores. Celulares e TV precisam estar na mesma rede Wi-Fi.</p>
+    </div>
+    <div class="tv-body">
+      <div class="qr-box">
+        <div id="tv-qr" class="qr" aria-label="QR code da sala"></div>
+        <div class="room">Sala <b id="tv-code">····</b></div>
+        <div class="url" id="tv-url"></div>
+      </div>
+      <div class="stack">
+        <div class="slots" id="tv-slots"></div>
+        <div class="meta" id="tv-level"></div>
+        <div id="tv-status" class="note"></div>
+        <div class="row">
+          <button class="primary" id="btn-tv-start">Começar</button>
+          <button id="btn-tv-level">Trocar fase</button>
+          <button id="btn-tv-exit">Sair do modo TV</button>
+        </div>
+      </div>
     </div>
   </div>
 </div>
@@ -147,6 +191,8 @@
 </div>
 
 <!-- scripts -->
+<script src="vendor/peerjs.min.js"></script>
+<script src="vendor/qrcode.js"></script>
 <script src="src/core/util.js"></script>
 <script src="src/data/ingredients.js"></script>
 <script src="src/data/recipes.js"></script>
@@ -162,6 +208,8 @@
 <script src="src/game/stations.js"></script>
 <script src="src/game/orders.js"></script>
 <script src="src/game/session.js"></script>
+<script src="src/net/transport.js"></script>
+<script src="src/net/remote.js"></script>
 <script src="src/render/renderer.js"></script>
 <script src="src/ui/screens.js"></script>
 <script src="src/main.js"></script>

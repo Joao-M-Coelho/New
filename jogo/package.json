@@ -1,0 +1,13 @@
+{
+  "name": "panela-de-pressao",
+  "private": true,
+  "description": "Jogo de cozinha cooperativo para navegador (1 a 4 jogadores, teclado, gamepad ou celular).",
+  "scripts": {
+    "build": "node tools/build.js",
+    "test": "node tests/game.test.js && node tests/tv.test.js",
+    "test:webrtc": "node tests/tv-webrtc.test.js"
+  },
+  "devDependencies": {
+    "peer": "1.0.2"
+  }
+}

@@ -71,6 +71,22 @@
   .record { font: 800 16px var(--display); color: var(--muted); }
   .record.new { color: var(--tomato); }
   .stack { display: grid; gap: 10px; }
+  .card.tv { width: min(980px, 100%); }
+  .tv-body { display: grid; grid-template-columns: auto 1fr; gap: 28px; align-items: start; }
+  @media (max-width: 700px) { .tv-body { grid-template-columns: 1fr; } }
+  .qr-box { display: grid; gap: 8px; justify-items: center; }
+  .qr { width: 260px; height: 260px; background: #fff; border-radius: 14px; display: grid; place-items: center; border: 2px solid var(--line); }
+  .qr svg { width: 240px; height: 240px; }
+  .room { font: 800 22px var(--display); letter-spacing: .04em; }
+  .room b { font-size: 40px; color: var(--tomato); letter-spacing: .18em; margin-left: 6px; }
+  .url { font: 700 12px var(--body); color: var(--muted); word-break: break-all; max-width: 260px; text-align: center; }
+  .slots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .slot { display: flex; gap: 10px; align-items: center; border: 2px dashed var(--line); border-radius: 14px; padding: 10px 12px; min-height: 56px; }
+  .slot.on { border-style: solid; background: #fff; }
+  .slot .dot { width: 34px; height: 34px; border-radius: 50%; flex: none; display: grid; place-items: center; color: #fff; font: 800 14px var(--display); background: #d9ccb4; }
+  .slot b { font: 800 18px var(--display); display: block; }
+  .slot small { font-weight: 700; color: var(--muted); }
+  .slot.off small { color: var(--tomato-dark); }
   @media (prefers-reduced-motion: reduce) { .star svg, button { transition: none; } }
 </style>
 <canvas id="game" aria-label="Cozinha do jogo"></canvas>
@@ -96,7 +112,35 @@
     <div id="controls" class="controls"></div>
     <div class="row">
       <button class="primary" id="btn-start">Começar turno</button>
+      <button id="btn-tv">Jogar na TV com celulares</button>
       <button id="btn-sound">Som: ligado</button>
+    </div>
+  </div>
+</div>
+
+<div id="tv" class="screen" hidden>
+  <div class="card tv">
+    <div>
+      <h4>Modo TV</h4>
+      <h2>Use o celular como controle</h2>
+      <p class="note">Aponte a câmera do celular para o código. Até 4 jogadores. Celulares e TV precisam estar na mesma rede Wi-Fi.</p>
+    </div>
+    <div class="tv-body">
+      <div class="qr-box">
+        <div id="tv-qr" class="qr" aria-label="QR code da sala"></div>
+        <div class="room">Sala <b id="tv-code">····</b></div>
+        <div class="url" id="tv-url"></div>
+      </div>
+      <div class="stack">
+        <div class="slots" id="tv-slots"></div>
+        <div class="meta" id="tv-level"></div>
+        <div id="tv-status" class="note"></div>
+        <div class="row">
+          <button class="primary" id="btn-tv-start">Começar</button>
+          <button id="btn-tv-level">Trocar fase</button>
+          <button id="btn-tv-exit">Sair do modo TV</button>
+        </div>
+      </div>
     </div>
   </div>
 </div>
@@ -140,6 +184,7 @@
 </div>
 
 <!-- scripts -->
+<script>window.PP_NO_NET = true;</script>
 <script>/* src/core/util.js */
 // Utilitários compartilhados por todos os sistemas.
 (function () {
@@ -330,10 +375,12 @@
       let raw = [];
       try { raw = navigator.getGamepads ? Array.from(navigator.getGamepads()) : []; } catch (e) { raw = []; }
       this.pads = raw.filter(Boolean).map((g) => ({ axes: g.axes.slice(), buttons: g.buttons.map((b) => b.pressed) }));
+      if (PP.remote) PP.remote.beginFrame();
     }
     endFrame() {
       this.just.clear();
       this.padPrev = this.pads.map((p) => p.buttons.slice());
+      if (PP.remote) PP.remote.endFrame();
     }
     padJust(i, b) {
       const p = this.pads[i];
@@ -361,6 +408,11 @@
         pick = pick || this.padJust(index, 0);
         use = use || !!p.buttons[2];
         dash = dash || this.padJust(index, 1);
+      }
+      const r = PP.remote && PP.remote.input(index); // celular usado como controle
+      if (r) {
+        if (r.mx || r.my) { mx = r.mx; my = r.my; }
+        pick = pick || r.pick; use = use || r.use; dash = dash || r.dash;
       }
       return { mx, my, pick, use, dash };
     }
@@ -1004,7 +1056,7 @@
       this.result = null; this.burning = 0;
     }
     // ---- feedback ----
-    sfx(n) { if (this.audio) this.audio.play(n); }
+    sfx(n) { if (this.audio) this.audio.play(n); if (PP.remote && !this.preview) PP.remote.feel(n, this.actor); }
     float(x, y, text, color, scale = 1) { this.floaters.push({ x, y, text, color, scale, life: 1.2, max: 1.2 }); }
     banner(text, color) { const same = this.banners.find((b) => b.text === text); if (same) { same.life = 1.8; return; } this.banners.push({ text, color, life: 1.8 }); if (this.banners.length > 3) this.banners.shift(); }
     deny(x, y, text) {
@@ -1048,8 +1100,10 @@
       const busy = new Set();
       for (let i = 0; i < n; i++) {
         const p = this.players[i];
+        this.actor = p; // quem causou o efeito (para a vibração no celular certo)
         if (inputs[i].pick) PP.interaction.pick(p, this);
         if (inputs[i].use) PP.interaction.use(p, this, dt, busy); else p.working = null;
+        this.actor = null;
       }
       PP.stations.update(this, dt);
       this.orders.update(dt);
@@ -1097,6 +1151,283 @@
     }
   }
   PP.Session = Session;
+})();
+</script>
+<script>/* src/net/transport.js */
+// Transporte TV <-> celulares.
+//   "peer"  (padrão): WebRTC ponto a ponto via PeerJS. Na mesma Wi-Fi a latência é de poucos ms.
+//   "local" (?net=local): BroadcastChannel entre abas do mesmo navegador (testes e desenvolvimento).
+// Parâmetros opcionais de URL para um servidor de pareamento próprio: peerHost, peerPort, peerPath, peerSecure.
+(function () {
+  const PP = (window.PP = window.PP || {});
+  const PREFIX = 'panela-pp-';
+  const ALPHA = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+
+  function config() {
+    const q = new URLSearchParams(location.search);
+    const opts = { mode: q.get('net') === 'local' ? 'local' : 'peer', peer: { debug: 0 } };
+    if (q.get('peerHost')) {
+      opts.peer.host = q.get('peerHost');
+      opts.peer.port = +(q.get('peerPort') || 443);
+      opts.peer.path = q.get('peerPath') || '/';
+      opts.peer.secure = q.get('peerSecure') !== '0';
+    }
+    // Repassa os mesmos parâmetros para o link do controle.
+    opts.query = ['net', 'peerHost', 'peerPort', 'peerPath', 'peerSecure'].filter((k) => q.has(k)).map((k) => k + '=' + encodeURIComponent(q.get(k))).join('&');
+    return opts;
+  }
+  const makeCode = () => Array.from({ length: 4 }, () => ALPHA[Math.floor(Math.random() * ALPHA.length)]).join('');
+
+  // ---------- TV ----------
+  class Host {
+    constructor(h) { this.h = h; this.cfg = config(); this.conns = new Map(); this.tries = 0; }
+    open(code) {
+      this.code = code || makeCode();
+      if (this.cfg.mode === 'local') return this.openLocal();
+      if (!window.Peer) return this.h.onError('Biblioteca de conexão não carregou.');
+      this.peer = new window.Peer(PREFIX + this.code, this.cfg.peer);
+      this.peer.on('open', () => this.h.onReady(this.code));
+      this.peer.on('connection', (conn) => {
+        conn.on('open', () => this.conns.set(conn.peer, conn));
+        conn.on('data', (d) => this.h.onMessage(conn.peer, d));
+        conn.on('close', () => { this.conns.delete(conn.peer); this.h.onLeave(conn.peer); });
+        conn.on('error', () => { this.conns.delete(conn.peer); this.h.onLeave(conn.peer); });
+      });
+      this.peer.on('disconnected', () => { try { this.peer.reconnect(); } catch (e) { /* tenta de novo no próximo erro */ } });
+      this.peer.on('error', (e) => {
+        if (e.type === 'unavailable-id' && this.tries++ < 5) { this.peer.destroy(); this.open(); return; }
+        if (e.type === 'peer-unavailable') return;
+        this.h.onError(Host.explain(e));
+      });
+    }
+    openLocal() {
+      this.ch = new BroadcastChannel('pp-room-' + this.code);
+      this.ch.onmessage = (ev) => {
+        const m = ev.data;
+        if (m.to !== 'host') return;
+        if (m.bye) { this.conns.delete(m.from); return this.h.onLeave(m.from); }
+        this.conns.set(m.from, true);
+        this.h.onMessage(m.from, m.d);
+      };
+      setTimeout(() => this.h.onReady(this.code), 0);
+    }
+    send(connId, msg) {
+      if (this.ch) return this.ch.postMessage({ to: connId, d: msg });
+      const c = this.conns.get(connId);
+      if (c && c.open) { try { c.send(msg); } catch (e) { /* conexão caiu */ } }
+    }
+    close() {
+      try { if (this.ch) this.ch.close(); if (this.peer) this.peer.destroy(); } catch (e) { /* já fechado */ }
+      this.conns.clear();
+    }
+    static explain(e) {
+      const map = {
+        network: 'Sem conexão com o servidor de pareamento. Verifique a internet da TV.',
+        'browser-incompatible': 'Este navegador não suporta WebRTC. Use Chrome ou outro navegador atualizado na TV.',
+        'server-error': 'O servidor de pareamento não respondeu. Tente de novo em instantes.',
+        'socket-error': 'A conexão com o servidor de pareamento caiu. Tente de novo.',
+      };
+      return map[e.type] || 'Erro de conexão: ' + (e.type || e.message || e);
+    }
+  }
+
+  // ---------- Celular ----------
+  class Client {
+    constructor(h) { this.h = h; this.cfg = config(); this.id = 'c' + Math.random().toString(36).slice(2, 10); }
+    connect(code) {
+      this.code = code.toUpperCase();
+      this.closed = false;
+      if (this.cfg.mode === 'local') {
+        this.ch = new BroadcastChannel('pp-room-' + this.code);
+        this.ch.onmessage = (ev) => { if (ev.data.to === this.id) this.h.onMessage(ev.data.d); };
+        if (!this.byeBound) { this.byeBound = true; window.addEventListener('pagehide', () => this.post({ to: 'host', from: this.id, bye: true })); }
+        setTimeout(() => this.h.onOpen(), 0);
+        return;
+      }
+      if (!window.Peer) return this.h.onError('Biblioteca de conexão não carregou.');
+      this.peer = new window.Peer(undefined, this.cfg.peer);
+      this.peer.on('open', () => {
+        this.conn = this.peer.connect(PREFIX + this.code, { reliable: true });
+        this.conn.on('open', () => this.h.onOpen());
+        this.conn.on('data', (d) => this.h.onMessage(d));
+        this.conn.on('close', () => this.h.onClose());
+      });
+      this.peer.on('error', (e) => {
+        if (e.type === 'peer-unavailable') return this.h.onError('Sala ' + this.code + ' não encontrada. Confira o código na TV.');
+        this.h.onError(Host.explain(e));
+      });
+    }
+    post(m) { if (this.ch && !this.closed) { try { this.ch.postMessage(m); } catch (e) { /* canal fechado */ } } }
+    send(msg) {
+      if (this.ch) return this.post({ to: 'host', from: this.id, d: msg });
+      if (this.conn && this.conn.open) { try { this.conn.send(msg); } catch (e) { /* conexão caiu */ } }
+    }
+    close() { this.post({ to: 'host', from: this.id, bye: true }); this.closed = true; try { if (this.ch) this.ch.close(); if (this.peer) this.peer.destroy(); } catch (e) { /* já fechado */ } }
+  }
+
+  PP.net = { Host, Client, config, makeCode };
+})();
+</script>
+<script>/* src/net/remote.js */
+// Modo TV: a TV hospeda a sala e cada celular conectado vira um jogador (P1..P4).
+// Protocolo (objetos JSON):
+//   celular -> TV: hello{id} · in{mx,my,use,pick,dash} (pick/dash são contadores) · cmd{c}
+//   TV -> celular: welcome{slot,name,color} · full · state{screen,...} · buzz{p}
+(function () {
+  const PP = (window.PP = window.PP || {});
+  const MAX = 4;
+  const blankIn = () => ({ mx: 0, my: 0, use: false, pick: 0, dash: 0 });
+
+  // Vibração no celular conforme o som do evento: do próprio jogador ou para todos.
+  const FEEL_PLAYER = { pick: [12], drop: [12], plop: [18], pour: [25], deny: [35, 40, 35], chopDone: [30], washDone: [25], trash: [30], putOut: [60] };
+  const FEEL_ALL = { deliver: [50, 40, 80], fail: [120, 60, 120], fire: [250], go: [80], end: [200, 80, 200] };
+
+  const R = (PP.remote = {
+    active: false, ready: false, code: null, error: null,
+    slots: Array.from({ length: MAX }, () => null),
+    byConn: new Map(),
+
+    open() {
+      if (this.active) return;
+      this.active = true; this.ready = false; this.error = null;
+      if (window.PP_NO_NET) { this.error = 'Esta versão de visualização não pode abrir conexões. Para usar celulares como controle, abra o jogo pelo endereço do site na TV box.'; this.changed(); return; }
+      this.slots = Array.from({ length: MAX }, () => null); this.byConn.clear();
+      this.host = new PP.net.Host({
+        onReady: (code) => { this.code = code; this.ready = true; this.changed(); },
+        onError: (msg) => { this.error = msg; this.changed(); },
+        onMessage: (cid, m) => this.message(cid, m),
+        onLeave: (cid) => this.leave(cid),
+      });
+      this.host.open();
+      this.changed();
+    },
+    close() {
+      if (!this.active) return;
+      this.broadcast({ t: 'state', screen: 'closed' });
+      if (this.host) this.host.close(); this.active = false; this.ready = false; this.code = null;
+      this.slots = Array.from({ length: MAX }, () => null); this.byConn.clear();
+      this.changed();
+    },
+    controllerURL() {
+      const u = new URL('controle.html', location.href);
+      const q = PP.net.config().query;
+      u.search = q ? '?' + q : '';
+      u.hash = this.code || '';
+      return u.href;
+    },
+    count() { return this.slots.filter(Boolean).length; },
+    connected() { return this.slots.filter((s) => s && s.online).length; },
+
+    message(cid, m) {
+      if (!m || typeof m !== 'object') return;
+      if (m.t === 'hello') return this.join(cid, String(m.id || cid).slice(0, 40));
+      if (m.t === 'ping') return this.host.send(cid, { t: 'pong', at: m.at });
+      const slot = this.byConn.get(cid);
+      if (!slot) return;
+      if (m.t === 'in') {
+        slot.in = {
+          mx: Math.max(-1, Math.min(1, +m.mx || 0)), my: Math.max(-1, Math.min(1, +m.my || 0)),
+          use: !!m.use, pick: m.pick | 0, dash: m.dash | 0,
+        };
+        slot.last = performance.now();
+      } else if (m.t === 'cmd') this.command(slot, m.c);
+    },
+    join(cid, id) {
+      let i = this.slots.findIndex((s) => s && s.id === id); // reconexão volta para a mesma vaga
+      if (i < 0) {
+        // Durante a partida, só reaproveita vagas de jogadores existentes.
+        const inGame = PP.app.session && !PP.app.preview;
+        i = inGame ? -1 : this.slots.findIndex((s) => !s);
+        if (i < 0) { this.host.send(cid, { t: 'full', inGame }); return; }
+        this.slots[i] = { id, index: i, in: blankIn(), prevPick: 0, prevDash: 0, justPick: false, justDash: false };
+      }
+      const s = this.slots[i];
+      if (s.cid && s.cid !== cid) this.byConn.delete(s.cid);
+      s.cid = cid; s.online = true; s.last = performance.now();
+      s.prevPick = s.in.pick = 0; s.prevDash = s.in.dash = 0;
+      this.byConn.set(cid, s);
+      const look = PP.data.characters[i];
+      this.host.send(cid, { t: 'welcome', slot: i, name: look.name, color: look.body });
+      this.sendState(cid);
+      PP.app.audio.play('order');
+      this.changed();
+    },
+    leave(cid) {
+      const s = this.byConn.get(cid);
+      this.byConn.delete(cid);
+      if (!s) return;
+      s.online = false; s.in = blankIn();
+      // Fora da partida, a vaga fica livre para outro celular; durante a partida, pausa.
+      if (!PP.app.session || PP.app.preview) this.slots[s.index] = null;
+      else if (this.screen() === 'playing') PP.app.setPaused(true);
+      this.changed();
+    },
+    kick(i) { const s = this.slots[i]; if (!s) return; if (s.cid) { this.host.send(s.cid, { t: 'full', kicked: true }); this.byConn.delete(s.cid); } this.slots[i] = null; this.changed(); },
+
+    // Comandos de menu enviados pelo celular (qualquer jogador pode usar).
+    command(slot, c) {
+      const UI = PP.UI, app = PP.app, s = app.session;
+      const screen = this.screen();
+      if (c === 'start' && screen === 'lobby' && this.count()) UI.startTV();
+      else if (c === 'pause' && screen === 'playing') app.setPaused(true);
+      else if (c === 'resume' && screen === 'paused') app.setPaused(false);
+      else if (c === 'restart' && (screen === 'paused' || screen === 'results')) UI.startTV();
+      else if (c === 'next' && screen === 'results' && UI.canNext()) { app.levelIndex++; UI.startTV(); }
+      else if (c === 'lobby' && (screen === 'paused' || screen === 'results')) UI.menu();
+      else if (c === 'level' && screen === 'lobby') UI.cycleLevel();
+      void s;
+    },
+    screen() {
+      const app = PP.app, s = app.session;
+      if (!s || app.preview) return 'lobby';
+      if (s.state === 'ended') return 'results';
+      if (s.paused) return 'paused';
+      return 'playing';
+    },
+    stateMsg() {
+      const lv = PP.data.levels[PP.app.levelIndex];
+      return { t: 'state', screen: this.screen(), level: lv.id + ' · ' + lv.name, players: this.count(), canNext: PP.UI.canNext ? PP.UI.canNext() : false };
+    },
+    sendState(cid) { this.host.send(cid, this.stateMsg()); },
+    broadcast(msg) { if (!this.host || !this.host.send) return; for (const s of this.slots) if (s && s.online) this.host.send(s.cid, msg); },
+    changed() {
+      if (this.active) {
+        const st = JSON.stringify(this.stateMsg());
+        if (st !== this.lastState) { this.lastState = st; this.broadcast(JSON.parse(st)); }
+      }
+      if (PP.UI && PP.UI.renderTV) PP.UI.renderTV();
+    },
+
+    // Chamado pelo som de cada evento do jogo (ver Session.sfx).
+    feel(name, actor) {
+      if (!this.active) return;
+      const own = FEEL_PLAYER[name], all = FEEL_ALL[name];
+      if (own && actor) { const s = this.slots[actor.index]; if (s && s.online) this.host.send(s.cid, { t: 'buzz', p: own }); }
+      if (all) this.broadcast({ t: 'buzz', p: all });
+    },
+
+    // Integração com o InputManager (um passo de simulação por vez).
+    beginFrame() {
+      if (!this.active) return;
+      const now = performance.now();
+      for (const s of this.slots) {
+        if (!s) continue;
+        if (s.online && now - s.last > 3000) s.in = { ...s.in, mx: 0, my: 0, use: false }; // celular parou de mandar: solta tudo
+        s.justPick = s.in.pick !== s.prevPick; s.justDash = s.in.dash !== s.prevDash;
+      }
+      const sc = this.screen();
+      if (sc !== this.lastScreen) { this.lastScreen = sc; this.changed(); }
+    },
+    endFrame() {
+      if (!this.active) return;
+      for (const s of this.slots) if (s) { s.prevPick = s.in.pick; s.prevDash = s.in.dash; s.justPick = s.justDash = false; }
+    },
+    input(i) {
+      const s = this.active && this.slots[i];
+      if (!s) return null;
+      return { mx: s.in.mx, my: s.in.my, use: s.in.use, pick: s.justPick, dash: s.justDash };
+    },
+  });
 })();
 </script>
 <script>/* src/render/renderer.js */
@@ -1628,6 +1959,11 @@
       $('btn-again').addEventListener('click', () => this.start());
       $('btn-menu').addEventListener('click', () => this.menu());
       $('btn-next').addEventListener('click', () => { this.app.levelIndex++; this.start(); });
+      $('btn-tv').addEventListener('click', () => { PP.remote.open(); this.menu(); });
+      $('btn-tv-exit').addEventListener('click', () => { PP.remote.close(); this.menu(); });
+      $('btn-tv-start').addEventListener('click', () => this.startTV());
+      $('btn-tv-level').addEventListener('click', () => this.cycleLevel());
+      this.spatialNav();
       $('btn-sound').addEventListener('click', () => {
         const on = !app.audio.enabled; app.audio.enabled = on;
         PP.save.data.settings.sound = on; PP.save.store();
@@ -1641,7 +1977,7 @@
       this.setPlayers(1);
       this.menu();
     },
-    show(id) { ['menu', 'pause', 'results'].forEach((s) => ($(s).hidden = s !== id)); },
+    show(id) { ['menu', 'pause', 'results', 'tv'].forEach((s) => ($(s).hidden = s !== id)); },
     setPlayers(n) {
       this.players = n;
       document.querySelectorAll('[data-players]').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.players === n)));
@@ -1696,16 +2032,96 @@
     },
     menu() {
       this.app.toMenu();
+      if (PP.remote.active) { this.show('tv'); this.renderTV(); PP.remote.changed(); setTimeout(() => $('btn-tv-start').focus(), 0); return; }
       this.show('menu');
       this.setPlayers(this.players);
       $('btn-start').focus();
     },
+    canNext() {
+      const i = this.app.levelIndex;
+      return i + 1 < PP.data.levels.length && this.unlocked(i + 1);
+    },
+    cycleLevel() {
+      const n = PP.data.levels.length;
+      for (let k = 1; k <= n; k++) { const i = (this.app.levelIndex + k) % n; if (this.unlocked(i)) { this.app.levelIndex = i; break; } }
+      this.app.toMenu(); this.renderTV(); PP.remote.changed();
+    },
+    // Começa a partida com um jogador por celular conectado (vagas compactadas em P1, P2...).
+    startTV() {
+      const R = PP.remote;
+      if (!R.count()) { this.renderTV('Conecte pelo menos um celular.'); return; }
+      const inGame = this.app.session && !this.app.preview;
+      if (!inGame) {
+        const keep = R.slots.filter(Boolean);
+        R.slots = [0, 1, 2, 3].map((i) => keep[i] || null);
+        R.slots.forEach((s, i) => { if (s && s.index !== i) { s.index = i; const look = PP.data.characters[i]; if (s.cid) R.host.send(s.cid, { t: 'welcome', slot: i, name: look.name, color: look.body }); } });
+      }
+      this.players = R.slots.filter(Boolean).length;
+      this.show(null);
+      document.activeElement && document.activeElement.blur();
+      this.app.start(this.app.levelIndex, this.players);
+      R.changed();
+    },
+    renderTV(msg) {
+      const R = PP.remote;
+      if (!R.active || $('tv').hidden) return;
+      $('tv-code').textContent = R.code || '····';
+      if (R.code && this.qrFor !== R.code) {
+        this.qrFor = R.code;
+        const url = R.controllerURL();
+        $('tv-url').textContent = url;
+        try { const qr = window.qrcode(0, 'M'); qr.addData(url); qr.make(); $('tv-qr').innerHTML = qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); }
+        catch (e) { $('tv-qr').textContent = 'Abra o endereço abaixo no celular'; }
+      }
+      $('tv-slots').innerHTML = R.slots.map((s, i) => {
+        const look = PP.data.characters[i];
+        if (!s) return `<div class="slot"><span class="dot">P${i + 1}</span><div><b>Vaga livre</b><small>Esperando celular</small></div></div>`;
+        return `<div class="slot on ${s.online ? '' : 'off'}"><span class="dot" style="background:${look.body}">P${i + 1}</span><div><b>${look.name}</b><small>${s.online ? 'Conectado' : 'Sem sinal: reabra o controle'}</small></div></div>`;
+      }).join('');
+      const lv = PP.data.levels[this.app.levelIndex];
+      const n = Math.max(1, R.count());
+      const th = lv.stars[n];
+      $('tv-level').textContent = `Fase ${lv.id} · ${lv.name}  ·  metas ★ ${th[0]} · ★★ ${th[1]} · ★★★ ${th[2]}`;
+      let status = msg || '';
+      if (!status) status = R.error ? R.error : !R.ready ? 'Abrindo a sala...' : R.count() ? `${R.count()} ${R.count() > 1 ? 'jogadores prontos' : 'jogador pronto'}. Aperte Começar na TV ou no celular.` : 'Esperando celulares...';
+      $('tv-status').textContent = status;
+      $('btn-tv-start').disabled = !R.count();
+    },
+    // Navegação com o controle remoto da TV box (setas + OK) entre os botões visíveis.
+    spatialNav() {
+      window.addEventListener('keydown', (e) => {
+        const dirs = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
+        if (this.app.input.capture) return;
+        if (['Escape', 'GoBack', 'BrowserBack', 'Backspace'].includes(e.key) && !$('tv').hidden) { e.preventDefault(); return; }
+        const d = dirs[e.key];
+        if (!d) return;
+        const scr = ['menu', 'pause', 'results', 'tv'].map($).find((el) => !el.hidden);
+        if (!scr) return;
+        const btns = [...scr.querySelectorAll('button')].filter((b) => !b.disabled && !b.hidden && b.offsetParent);
+        if (!btns.length) return;
+        e.preventDefault();
+        const cur = document.activeElement && btns.includes(document.activeElement) ? document.activeElement : null;
+        if (!cur) return btns[0].focus();
+        const a = cur.getBoundingClientRect(), ax = a.x + a.width / 2, ay = a.y + a.height / 2;
+        let best = null, bd = Infinity;
+        for (const b of btns) {
+          if (b === cur) continue;
+          const r = b.getBoundingClientRect(), dx = r.x + r.width / 2 - ax, dy = r.y + r.height / 2 - ay;
+          const along = dx * d[0] + dy * d[1];
+          if (along <= 4) continue;
+          const score = along + Math.abs(dx * d[1] + dy * d[0]) * 2.5;
+          if (score < bd) { bd = score; best = b; }
+        }
+        if (best) best.focus();
+      });
+    },
     start() {
+      if (PP.remote.active) return this.startTV();
       this.show(null);
       document.activeElement && document.activeElement.blur();
       this.app.start(this.app.levelIndex, this.players);
     },
-    showPause(on) { this.show(on ? 'pause' : null); if (on) $('btn-resume').focus(); },
+    showPause(on) { this.show(on ? 'pause' : null); if (on) $('btn-resume').focus(); $('btn-quit').textContent = PP.remote.active ? 'Voltar à sala' : 'Voltar ao menu'; },
     showResults(r) {
       setTimeout(() => {
         const save = PP.save.submit(r.level.id, r.players, r.score, r.stars);
@@ -1720,6 +2136,7 @@
         const idx = PP.data.levels.indexOf(r.level);
         const hasNext = idx >= 0 && idx + 1 < PP.data.levels.length && this.unlocked(idx + 1);
         $('btn-next').hidden = !hasNext;
+        $('btn-menu').textContent = PP.remote.active ? 'Voltar à sala' : 'Menu';
         if (hasNext && r.stars >= 1 && idx + 1 === PP.data.levels.length - 1 && !this.bestStars(idx + 1)) this.app.audio.play('star');
         $('res-record').textContent = save.isRecord ? 'Novo recorde!' : `Recorde: ${Math.max(save.previous, r.score)} pts`;
         $('res-record').classList.toggle('new', save.isRecord);
@@ -1730,6 +2147,7 @@
           el.querySelector('small').textContent = r.thresholds[i];
           if (i < r.stars) setTimeout(() => { el.classList.add('on'); this.app.audio.play('star'); }, 350 + i * 380);
         });
+        PP.remote.changed();
         this.resultsReady = false;
         $('btn-again').disabled = $('btn-menu').disabled = $('btn-next').disabled = true;
         this.show('results');
