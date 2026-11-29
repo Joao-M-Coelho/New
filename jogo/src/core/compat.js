@@ -37,5 +37,6 @@
     }
     box.textContent = 'Erro no jogo: ' + msg + '\nNavegador: ' + navigator.userAgent;
   }
+  window.addEventListener('unhandledrejection', function (e) { var r = e.reason; if (r && r.name === 'NotAllowedError') return; show('promessa: ' + (r && r.message || r)); });
   window.addEventListener('error', function (e) { show((e.message || 'desconhecido') + (e.lineno ? ' (linha ' + e.lineno + ')' : '')); });
 })();

@@ -8,29 +8,41 @@
     p2: [['Mover', 'Setas'], ['Pegar / soltar', 'K'], ['Cortar / lavar', 'L'], ['Correr', 'J']],
     pad: [['Mover', 'Analógico ou direcional'], ['Pegar / soltar', 'A'], ['Cortar / lavar', 'X'], ['Correr', 'B'], ['Pausa', 'Start']],
   };
+  // Botões que funcionam em qualquer navegador: alguns de TV não disparam "click" com o cursor
+  // do controle remoto, só "mouseup"/"pointerup". O primeiro evento vale; os outros são ignorados.
+  function tap(el, fn) {
+    let last = 0;
+    const fire = (e) => {
+      if (el.disabled || (e.button !== undefined && e.button > 0)) return;
+      const now = Date.now();
+      if (now - last < 600) return;
+      last = now; fn(e);
+    };
+    ['click', 'mouseup', 'pointerup', 'touchend'].forEach((ev) => el.addEventListener(ev, fire));
+  }
   const table = (rows) => '<table>' + rows.map(([a, b]) => `<tr><td>${a}</td><td><kbd>${b}</kbd></td></tr>`).join('') + '</table>';
 
   const UI = (PP.UI = {
     init(app) {
       this.app = app;
       this.players = 1;
-      document.querySelectorAll('[data-players]').forEach((b) => b.addEventListener('click', () => this.setPlayers(+b.dataset.players)));
-      $('btn-start').addEventListener('click', () => this.start());
-      $('btn-resume').addEventListener('click', () => app.setPaused(false));
-      $('btn-restart').addEventListener('click', () => this.start());
-      $('btn-quit').addEventListener('click', () => this.menu());
-      $('btn-again').addEventListener('click', () => this.start());
-      $('btn-menu').addEventListener('click', () => this.menu());
-      $('btn-next').addEventListener('click', () => { this.app.levelIndex++; this.start(); });
-      $('btn-tv').addEventListener('click', () => { PP.remote.open(); this.menu(); });
-      $('btn-versus').addEventListener('click', () => { if (this.players < 2) this.setPlayers(2); this.app.mode = 'versus'; this.start(); });
-      $('btn-arena').addEventListener('click', () => { this.app.arenaIndex = (this.app.arenaIndex + 1) % PP.data.arenas.length; this.updateArena(); });
+      document.querySelectorAll('[data-players]').forEach((b) => tap(b, () => this.setPlayers(+b.dataset.players)));
+      tap($('btn-start'), () => this.start());
+      tap($('btn-resume'), () => app.setPaused(false));
+      tap($('btn-restart'), () => this.start());
+      tap($('btn-quit'), () => this.menu());
+      tap($('btn-again'), () => this.start());
+      tap($('btn-menu'), () => this.menu());
+      tap($('btn-next'), () => { this.app.levelIndex++; this.start(); });
+      tap($('btn-tv'), () => { PP.remote.open(); this.menu(); });
+      tap($('btn-versus'), () => { if (this.players < 2) this.setPlayers(2); this.app.mode = 'versus'; this.start(); });
+      tap($('btn-arena'), () => { this.app.arenaIndex = (this.app.arenaIndex + 1) % PP.data.arenas.length; this.updateArena(); });
       this.updateArena();
-      $('btn-tv-exit').addEventListener('click', () => { PP.remote.close(); this.menu(); });
-      $('btn-tv-start').addEventListener('click', () => this.startTV());
-      $('btn-tv-level').addEventListener('click', () => this.cycleLevel());
+      tap($('btn-tv-exit'), () => { PP.remote.close(); this.menu(); });
+      tap($('btn-tv-start'), () => this.startTV());
+      tap($('btn-tv-level'), () => this.cycleLevel());
       this.spatialNav();
-      $('btn-sound').addEventListener('click', () => {
+      tap($('btn-sound'), () => {
         const on = !app.audio.enabled; app.audio.enabled = on;
         PP.save.data.settings.sound = on; PP.save.store();
         $('btn-sound').textContent = on ? 'Som: ligado' : 'Som: desligado';
@@ -54,7 +66,7 @@
         const c = chars[app.looks[i]] || chars[i];
         const b = document.createElement('button'); b.className = 'look'; b.id = 'look-' + i;
         b.innerHTML = `<i style="background:${c.body}"></i>P${i + 1} ${c.name}`;
-        b.addEventListener('click', () => {
+        tap(b, () => {
           for (let k = 1; k <= chars.length; k++) {
             const j = (app.looks[i] + k) % chars.length;
             if ((chars[j].unlock || 0) <= stars && !app.looks.slice(0, this.players).some((x, q) => q !== i && x === j)) { app.looks[i] = j; break; }
@@ -113,7 +125,7 @@
         b.setAttribute('aria-pressed', String(i === this.app.levelIndex));
         b.innerHTML = `<span>${lv.secret ? '★ ' + lv.id : lv.id}</span><small>${open ? '★'.repeat(st) + '☆'.repeat(3 - st) : lv.secret ? 'Secreta' : 'Bloqueada'}</small>`;
         b.title = open ? lv.name : lv.secret ? lv.secret.text : 'Ganhe 1 estrela na fase anterior';
-        b.addEventListener('click', () => { this.app.levelIndex = i; this.renderLevels(); this.updateRecord(); this.app.toMenu(); });
+        tap(b, () => { this.app.levelIndex = i; this.renderLevels(); this.updateRecord(); this.app.toMenu(); });
         row.appendChild(b);
       });
       const def = PP.data.levels[this.app.levelIndex];
