@@ -44,7 +44,7 @@
           if (type === 'return') t.dirty = 0;
           if (type === 'sink') { t.dirty = 0; t.wash = 0; }
           if (type === 'rack') t.clean = 0;
-          if (dyn[ch]) t.dyn = ch;
+          if (dyn[ch]) { t.dyn = ch; if (dyn[ch].ice) t.ice = true; }
           if (type === 'belt') t.dir = ch;
           row.push(t);
           (this.byType[type] = this.byType[type] || []).push(t);

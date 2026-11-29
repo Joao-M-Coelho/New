@@ -35,7 +35,7 @@
   PP.data.player = {
     radius: 0.3, speed: 4.6, accel: 30, decel: 40,
     dashSpeed: 11, dashTime: 0.14, dashCooldown: 0.5, bump: 2.2,
-    iceAccel: 5, iceDecel: 1.6,
+    iceAccel: 8, iceDecel: 3,
   };
 
   const count = (list) => { const c = {}; for (const k of list) c[k] = (c[k] || 0) + 1; return c; };

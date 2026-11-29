@@ -72,7 +72,10 @@
         if (st.prog.side > 0) { st.prog.side--; this.out.mx = -dy / d - dx / d * 0.5; this.out.my = dx / d - dy / d * 0.5; if (!st.prog.side) st.prog.n = 0; return false; }
         if (d > 0.02) {
           let mx = dx / d, my = dy / d;
-          if (ice) { mx -= p.vx * 0.25; my -= p.vy * 0.25; const l = Math.hypot(mx, my) || 1; mx /= l; my /= l; } // freia no gelo
+          if (ice) { // freia no gelo: mira na velocidade desejada (proporcional à distância)
+            const want = Math.min(4.6, d * 3 + (path.length ? 3 : 0));
+            mx = (dx / d) * want - p.vx; my = (dy / d) * want - p.vy; const l = Math.hypot(mx, my) || 1; mx /= l; my /= l;
+          }
           this.out.mx = mx; this.out.my = my;
         }
         if (this.opts.dash && path.length > 3 && d > 0.6 && !ice) this.out.dash = true;
