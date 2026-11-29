@@ -106,11 +106,22 @@ const assert = (c, m) => { if (!c) throw new Error(m); };
     const buzz = await Promise.all(phones.map((p) => p.evaluate(() => (window.__buzz || []).filter((b) => b.length === 1 && b[0] === 12).length)));
     assert(buzz[0] >= 1 && buzz[1] === 0 && buzz[2] === 0, 'vibrações ' + buzz.join());
   });
+  await test('botões do celular mudam de rótulo conforme a ação possível', async () => {
+    await until(phones[0], () => document.getElementById('held-name').textContent === 'Tomate');
+    await T(() => { const p = PP.app.session.players[0]; Object.assign(p, { x: 3.5, y: 1.5, fx: 0, fy: -1, vx: 0, vy: 0 }); });
+    await until(phones[0], () => document.getElementById('l-pick').textContent === 'Soltar' && !document.getElementById('b-pick').classList.contains('off'));
+    await T(() => { const p = PP.app.session.players[0]; Object.assign(p, { x: 9.5, y: 2.5, fx: 1, fy: 0, vx: 0, vy: 0 }); });
+    await until(phones[0], () => document.getElementById('b-pick').classList.contains('off')); // tomato não vai na janela
+    await T(() => { const p = PP.app.session.players[0]; Object.assign(p, { x: 3.5, y: 1.5, fx: 0, fy: -1, vx: 0, vy: 0 }); });
+    await phones[0].tap('#b-pick');
+    await until(phones[0], () => document.getElementById('l-use').textContent === 'Cortar' && document.getElementById('held-name').textContent === 'Mãos livres');
+  });
   await test('segurar Usar no celular corta o ingrediente na tábua', async () => {
-    await T(() => { const s = PP.app.session, p = s.players[0]; s.kitchen.tile(3, 0).item = p.held; p.held = null; Object.assign(p, { x: 3.5, y: 1.5, fx: 0, fy: -1, vx: 0, vy: 0 }); });
+    await T(() => { const p = PP.app.session.players[0]; Object.assign(p, { x: 3.5, y: 1.5, fx: 0, fy: -1, vx: 0, vy: 0 }); });
     await touchHold(phones[0], '#b-use', 2400);
     const st = await T(() => PP.app.session.kitchen.tile(3, 0).item.state);
     assert(st === 'chopped', 'estado ' + st);
+    await until(phones[0], () => document.getElementById('b-use').classList.contains('off'));
   });
   await test('Correr no celular dá o dash', async () => {
     await T(() => { const p = PP.app.session.players[1]; Object.assign(p, { x: 2.5, y: 4.5, fx: 1, fy: 0, vx: 0, vy: 0, dashCd: 0 }); });

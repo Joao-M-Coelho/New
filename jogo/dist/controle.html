@@ -9,58 +9,85 @@
 <style>
   :root {
     color-scheme: dark;
-    --bg: #1e2a36; --panel: #fff8ec; --ink: #2a211c; --muted: #9fb3c6; --line: #33465a;
-    --me: #e4573d; --tomato: #e24b3b; --gold: #ffd24a; --mint: #3dbf8f;
+    --bg: #17212b; --bg2: #1e2a36; --panel: #fff8ec; --ink: #2a211c; --muted: #8ea3b7; --line: #2c3c4c;
+    --me: #e4573d; --tomato: #e24b3b; --gold: #ffd24a;
+    --pick: #2fb383; --use: #3b7fc4; --dash: #7b5cc4;
     --display: "Baloo 2", "Trebuchet MS", system-ui, sans-serif;
     --body: Nunito, "Segoe UI", system-ui, sans-serif;
+    /* unidade dos botões: cabe na altura em paisagem e na largura em pé */
+    --u: min(1vmin, 0.8vw);
   }
   [hidden] { display: none !important; }
   html, body { height: 100%; margin: 0; }
   body {
-    background: var(--bg); color: #fff; font-family: var(--body); overflow: hidden;
-    touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
-    padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
-    box-sizing: border-box;
+    background: var(--bg);
+    background: radial-gradient(120% 90% at 100% 100%, color-mix(in srgb, var(--me) 22%, var(--bg)) 0%, var(--bg) 60%);
+    color: #fff; font-family: var(--body); overflow: hidden;
+    touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
   }
-  .app { height: 100%; display: grid; grid-template-rows: auto 1fr; }
-  header { display: flex; align-items: center; gap: 10px; padding: 10px max(16px, env(safe-area-inset-left, 0px)); }
-  .badge { width: 40px; height: 40px; border-radius: 50%; background: var(--me); display: grid; place-items: center; font: 800 16px var(--display); flex: none; box-shadow: 0 3px 0 rgba(0,0,0,.35); }
-  .who { flex: 1; min-width: 0; }
-  .who b { font: 800 20px var(--display); display: block; line-height: 1; }
-  .who small { color: var(--muted); font-weight: 700; font-size: 13px; }
-  .tiny { font: 800 14px var(--display); border: 0; border-radius: 12px; padding: 8px 12px; background: #33465a; color: #fff; }
-  .pad { position: relative; display: grid; grid-template-columns: 1fr 1fr; min-height: 0; }
-  .stick-zone { position: relative; border-right: 1px dashed #33465a; }
-  .stick-hint { position: absolute; inset: 0; display: grid; place-items: center; color: #5d7286; font: 800 15px var(--display); text-align: center; pointer-events: none; }
-  .stick-base { position: absolute; width: 150px; height: 150px; margin: -75px 0 0 -75px; border-radius: 50%; background: rgba(255,255,255,.07); border: 3px solid rgba(255,255,255,.18); pointer-events: none; }
-  .stick-knob { position: absolute; width: 70px; height: 70px; margin: -35px 0 0 -35px; border-radius: 50%; background: var(--me); box-shadow: 0 4px 0 rgba(0,0,0,.35); pointer-events: none; }
-  .buttons { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 14px; padding: 14px max(16px, env(safe-area-inset-right, 0px)) 18px 14px; }
-  .btn {
-    border: 0; border-radius: 26px; font: 800 24px var(--display); color: #fff; display: grid; place-items: center; align-content: center; gap: 2px;
-    box-shadow: 0 6px 0 rgba(0,0,0,.35); transition: transform .05s; min-height: 0;
-  }
-  .btn small { font: 700 12px var(--body); opacity: .85; }
-  .btn.down { transform: translateY(4px); box-shadow: 0 2px 0 rgba(0,0,0,.35); filter: brightness(1.15); }
-  #b-pick { background: var(--mint); grid-row: 1 / 3; grid-column: 2; font-size: 30px; }
-  #b-use { background: #3b7fc4; }
-  #b-dash { background: #7b5cc4; }
-  .overlay { position: absolute; inset: 0; background: rgba(18,26,34,.94); display: grid; place-items: center; padding: 16px; z-index: 5; }
-  .card { box-sizing: border-box; background: var(--panel); color: var(--ink); border-radius: 22px; padding: 22px; width: min(440px, 100%); display: grid; gap: 14px; text-align: center; box-shadow: 0 6px 0 #c9b391; }
-  .card h2 { font: 800 28px var(--display); margin: 0; line-height: 1.1; text-wrap: balance; }
+  .app { position: fixed; inset: 0; display: grid; grid-template-rows: auto 1fr;
+    padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
+
+  /* cabeçalho compacto */
+  header { display: flex; align-items: center; gap: 10px; padding: 8px max(14px, env(safe-area-inset-left, 0px)) 6px; }
+  .badge { width: 36px; height: 36px; border-radius: 50%; background: var(--me); display: grid; place-items: center; font: 800 15px var(--display); flex: none; box-shadow: 0 2px 0 rgba(0,0,0,.4); }
+  .who { flex: 1; min-width: 0; line-height: 1.1; }
+  .who b { font: 800 18px var(--display); }
+  .who small { display: flex; align-items: center; gap: 6px; color: var(--muted); font-weight: 700; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .who small::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #e2a32b; flex: none; }
+  .who small.live::before { background: #3dbf8f; }
+  .icon { width: 40px; height: 40px; border: 0; border-radius: 12px; background: rgba(255,255,255,.08); color: #fff; display: grid; place-items: center; }
+  .icon svg { width: 20px; height: 20px; fill: currentColor; }
+
+  .pad { position: relative; min-height: 0; }
+
+  /* o que o cozinheiro está segurando */
+  .held { position: absolute; top: 4px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px;
+    background: rgba(0,0,0,.35); border: 1px solid rgba(255,255,255,.08); border-radius: 999px; padding: 6px 14px 6px 8px;
+    font: 800 15px var(--display); white-space: nowrap; max-width: calc(100% - 32px); pointer-events: none; z-index: 2; }
+  .held small { font: 700 11px var(--body); color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+  .held i { width: 16px; height: 16px; border-radius: 50%; background: transparent; border: 2px dashed #5d7286; flex: none; }
+  .held.has i { border: 2px solid rgba(0,0,0,.35); }
+
+  /* joystick: lado esquerdo inteiro; a base fica visível em repouso */
+  .stick-zone { position: absolute; left: 0; top: 0; bottom: 0; right: calc(var(--u) * 64 + 24px); }
+  .stick-base { position: absolute; width: 150px; height: 150px; margin: -75px 0 0 -75px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(255,255,255,.05) 0 55%, rgba(255,255,255,.1) 56% 100%); border: 2px solid rgba(255,255,255,.16);
+    pointer-events: none; opacity: .55; transition: opacity .15s; }
+  .stick-knob { position: absolute; width: 72px; height: 72px; margin: -36px 0 0 -36px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--me) 60%, #fff), var(--me) 60%); background-color: var(--me);
+    box-shadow: 0 5px 0 rgba(0,0,0,.35), 0 0 0 4px rgba(255,255,255,.08); pointer-events: none; opacity: .7; transition: opacity .15s; }
+  .stick-zone.active .stick-base, .stick-zone.active .stick-knob { opacity: 1; transition: none; }
+  .stick-hint { position: absolute; left: 0; right: 0; text-align: center; color: #6b8094; font: 800 13px var(--display); pointer-events: none; }
+
+  /* botões em arco, como num controle de videogame */
+  .cluster { position: absolute; right: max(14px, env(safe-area-inset-right, 0px)); bottom: 14px; width: calc(var(--u) * 64); height: calc(var(--u) * 62); }
+  .btn { position: absolute; border: 0; border-radius: 50%; color: #fff; padding: 0; display: grid; place-items: center; align-content: center; gap: 0;
+    font: 800 calc(var(--u) * 4.6) var(--display); line-height: 1.05; text-align: center;
+    box-shadow: 0 calc(var(--u) * 1.4) 0 rgba(0,0,0,.4), inset 0 -4px 0 rgba(0,0,0,.18), inset 0 3px 0 rgba(255,255,255,.18);
+    transition: transform .05s, opacity .15s, filter .15s; }
+  .btn .key { font: 800 calc(var(--u) * 2.8) var(--body); opacity: .7; margin-top: 2px; }
+  .btn .lbl { padding: 0 8px; text-wrap: balance; }
+  .btn.down { transform: translateY(calc(var(--u) * 1)); box-shadow: 0 calc(var(--u) * .4) 0 rgba(0,0,0,.4), inset 0 -2px 0 rgba(0,0,0,.18); filter: brightness(1.15); }
+  .btn.off { filter: saturate(.35) brightness(.75); }
+  #b-pick { background: var(--pick); width: calc(var(--u) * 34); height: calc(var(--u) * 34); right: 0; bottom: 0; font-size: calc(var(--u) * 5.4); }
+  #b-use { background: var(--use); width: calc(var(--u) * 26); height: calc(var(--u) * 26); right: calc(var(--u) * 37); bottom: calc(var(--u) * 2); }
+  #b-dash { background: var(--dash); width: calc(var(--u) * 21); height: calc(var(--u) * 21); right: calc(var(--u) * 7); bottom: calc(var(--u) * 38); font-size: calc(var(--u) * 4); }
+
+  .rotate { position: absolute; left: 14px; right: 14px; top: 78px; text-align: center; color: var(--muted); font: 700 12px var(--body); display: none; pointer-events: none; }
+  @media (orientation: portrait) { .rotate { display: block; } .cluster { bottom: 22px; } }
+
+  /* menus sobre o controle */
+  .overlay { position: absolute; inset: 0; background: rgba(15,22,30,.94); display: grid; place-items: center; padding: 16px; z-index: 5; overflow-y: auto; }
+  .card { box-sizing: border-box; background: var(--panel); color: var(--ink); border-radius: 22px; padding: 20px; width: min(440px, 100%); display: grid; gap: 12px; text-align: center; box-shadow: 0 6px 0 #c9b391; }
+  .card h2 { font: 800 26px var(--display); margin: 0; line-height: 1.1; text-wrap: balance; }
   .card p { margin: 0; font-weight: 700; color: #6d5f52; line-height: 1.45; }
   .card .stack { display: grid; gap: 10px; }
   .card button { font: 800 20px var(--display); border: 0; border-radius: 14px; padding: 12px; background: #efe2cb; color: var(--ink); box-shadow: 0 4px 0 #cdb894; }
   .card button.primary { background: var(--tomato); color: #fff; box-shadow: 0 4px 0 #b8382c; font-size: 22px; }
   .card input { font: 800 34px var(--display); text-align: center; letter-spacing: .3em; text-transform: uppercase; border: 2px solid #d8c7a8; border-radius: 14px; padding: 8px; width: 100%; box-sizing: border-box; color: var(--ink); background: #fff; }
-  .rotate { display: none; }
-  /* Em pé: joystick à esquerda e botões à direita, ao alcance dos polegares (metade de baixo). */
-  @media (orientation: portrait) {
-    .buttons { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr 1.4fr; align-self: end; height: min(62%, 520px); padding-left: 10px; }
-    #b-pick { grid-row: 3; grid-column: 1; }
-    .btn small { display: none; }
-    .stick-hint { align-items: end; padding-bottom: 30%; }
-    .rotate { display: block; color: var(--muted); font-size: 12px; font-weight: 700; }
-  }
+  @media (orientation: landscape) and (max-height: 420px) { .card { grid-template-columns: 1fr 1fr; text-align: left; align-items: center; } .card h2, .card p { grid-column: 1; } .card .stack, .card input, .card button[type=submit] { grid-column: 2; grid-row: 1 / span 3; } }
+  @media (prefers-reduced-motion: reduce) { .btn, .stick-base, .stick-knob { transition: none; } }
 </style>
 </head>
 <body>
@@ -68,19 +95,21 @@
   <header>
     <div class="badge" id="badge">?</div>
     <div class="who"><b id="name">Controle</b><small id="status">Conectando...</small></div>
-    <button class="tiny" id="b-full">Tela cheia</button>
-    <button class="tiny" id="b-pause" hidden>Pausa</button>
+    <button class="icon" id="b-full" aria-label="Tela cheia"><svg viewBox="0 0 24 24"><path d="M4 9V4h5v2H6v3H4zm10-5h6v5h-2V6h-4V4zM4 15h2v3h3v2H4v-5zm14 3v-3h2v5h-6v-2h4z"/></svg></button>
+    <button class="icon" id="b-pause" aria-label="Pausar" hidden><svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
   </header>
   <main class="pad" id="pad">
+    <div class="held" id="held"><i id="held-dot"></i><span><small>Segurando</small><br><span id="held-name">Mãos livres</span></span></div>
+    <div class="rotate">Deite o celular para jogar mais confortável</div>
     <div class="stick-zone" id="stick">
-      <div class="stick-hint">Arraste aqui<br>para andar<span class="rotate"><br>Dica: deite o celular</span></div>
-      <div class="stick-base" id="stick-base" hidden></div>
-      <div class="stick-knob" id="stick-knob" hidden></div>
+      <div class="stick-hint" id="stick-hint">Arraste para andar</div>
+      <div class="stick-base" id="stick-base"></div>
+      <div class="stick-knob" id="stick-knob"></div>
     </div>
-    <div class="buttons">
-      <button class="btn" id="b-use">Usar<small>segure: cortar, lavar, extintor</small></button>
-      <button class="btn" id="b-dash">Correr</button>
-      <button class="btn" id="b-pick">Pegar<small>soltar · entregar</small></button>
+    <div class="cluster">
+      <button class="btn" id="b-dash"><span class="lbl">Correr</span><span class="key">B</span></button>
+      <button class="btn off" id="b-use"><span class="lbl" id="l-use">Usar</span><span class="key">X</span></button>
+      <button class="btn" id="b-pick"><span class="lbl" id="l-pick">Pegar</span><span class="key">A</span></button>
     </div>
 
     <div class="overlay" id="ov-join" hidden>
@@ -286,13 +315,20 @@
     } else if (m.t === 'state') {
       screen = m.screen; canNext = m.canNext; renderScreen(m);
     } else if (m.t === 'buzz') buzz(m.p);
+    else if (m.t === 'ctx') {
+      $('l-pick').textContent = m.pick; $('l-use').textContent = m.use;
+      $('b-pick').classList.toggle('off', !m.pickOn); $('b-use').classList.toggle('off', !m.useOn);
+      $('held-name').textContent = m.held;
+      $('held').classList.toggle('has', !!m.heldColor);
+      $('held-dot').style.background = m.heldColor || 'transparent';
+    }
     else if (m.t === 'pong') {
       const ms = Math.round(performance.now() - m.at);
       rtt = rtt == null ? ms : Math.round(rtt * 0.7 + ms * 0.3);
       setStatus(`Sala ${code} · ${rtt} ms${rtt > 120 ? ' (Wi-Fi lenta)' : ''}`);
     }
   }
-  function setStatus(t) { $('status').textContent = t; }
+  function setStatus(t) { $('status').textContent = t; $('status').classList.toggle('live', connected); }
 
   // ---------- telas contextuais ----------
   function showMsg(title, text, actions) {
@@ -307,6 +343,7 @@
   const cmd = (c) => () => { if (client) client.send({ t: 'cmd', c }); buzz([15]); };
   function renderScreen(m) {
     $('b-pause').hidden = screen !== 'playing';
+    if (screen !== 'playing') { $('l-pick').textContent = 'Pegar'; $('l-use').textContent = 'Usar'; $('held-name').textContent = 'Mãos livres'; $('held').classList.remove('has'); $('held-dot').style.background = 'transparent'; }
     if (screen === 'playing') { $('ov-msg').hidden = true; return; }
     if (screen === 'lobby') showMsg('Na sala!', `${m.level}. ${m.players} ${m.players > 1 ? 'jogadores conectados' : 'jogador conectado'}.`, [['Começar', cmd('start')], ['Trocar fase', cmd('level')]]);
     else if (screen === 'paused') showMsg('Pausa', 'O jogo está pausado na TV.', [['Continuar', cmd('resume')], ['Reiniciar fase', cmd('restart')], ['Voltar à sala', cmd('lobby')]]);
@@ -318,15 +355,25 @@
   $('b-pause').addEventListener('click', cmd('pause'));
 
   // ---------- joystick ----------
-  const zone = $('stick'), base = $('stick-base'), knob = $('stick-knob');
+  // Em repouso a base fica visível embaixo à esquerda; ao tocar, ela vai para onde o polegar está.
+  const zone = $('stick'), base = $('stick-base'), knob = $('stick-knob'), hint = $('stick-hint');
   let stickId = null, ox = 0, oy = 0;
   const R = 60;
+  const place = (x, y, kx = x, ky = y) => { base.style.left = x + 'px'; base.style.top = y + 'px'; knob.style.left = kx + 'px'; knob.style.top = ky + 'px'; };
+  function rest() {
+    const r = zone.getBoundingClientRect();
+    const x = Math.max(90, Math.min(r.width * 0.42, r.width - 90)), y = Math.max(90, r.height - Math.min(130, r.height * 0.4));
+    place(x, y);
+    hint.style.top = Math.max(4, y - 112) + 'px';
+  }
+  rest();
+  window.addEventListener('resize', () => { if (stickId === null) rest(); });
   zone.addEventListener('pointerdown', (e) => {
     if (stickId !== null) return;
     stickId = e.pointerId; try { zone.setPointerCapture(e.pointerId); } catch (err) { /* toque sintético */ }
     const r = zone.getBoundingClientRect(); ox = e.clientX - r.left; oy = e.clientY - r.top;
-    base.style.left = knob.style.left = ox + 'px'; base.style.top = knob.style.top = oy + 'px';
-    base.hidden = knob.hidden = false;
+    place(ox, oy);
+    zone.classList.add('active'); hint.hidden = true;
   });
   zone.addEventListener('pointermove', (e) => {
     if (e.pointerId !== stickId) return;
@@ -334,13 +381,13 @@
     let dx = e.clientX - r.left - ox, dy = e.clientY - r.top - oy;
     const d = Math.hypot(dx, dy);
     if (d > R) { dx = dx / d * R; dy = dy / d * R; }
-    knob.style.left = ox + dx + 'px'; knob.style.top = oy + dy + 'px';
+    place(ox, oy, ox + dx, oy + dy);
     const n = Math.hypot(dx, dy) / R;
     const dead = 0.18;
     if (n < dead) { state.mx = state.my = 0; } else { const k = Math.min(1, (n - dead) / (1 - dead)) / n; state.mx = +(dx / R * k).toFixed(2); state.my = +(dy / R * k).toFixed(2); }
     dirty = true;
   });
-  const stickEnd = (e) => { if (e.pointerId !== stickId) return; stickId = null; state.mx = state.my = 0; base.hidden = knob.hidden = true; dirty = true; };
+  const stickEnd = (e) => { if (e.pointerId !== stickId) return; stickId = null; state.mx = state.my = 0; zone.classList.remove('active'); rest(); dirty = true; };
   zone.addEventListener('pointerup', stickEnd); zone.addEventListener('pointercancel', stickEnd);
 
   // ---------- botões ----------

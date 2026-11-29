@@ -214,7 +214,7 @@
   PP.data.ingredients = {
     // prep: preparo exigido antes de cozinhar; cook: equipamento compatível.
     tomato: { name: 'Tomate', color: '#e5483f', dark: '#a52a22', leaf: '#3f9b4a', chopTime: 2.0, prep: 'chop', cook: 'pot' },
-    onion: { name: 'Cebola', color: '#f0dfb4', dark: '#b8975a', leaf: '#7aa84a', chopTime: 2.4, prep: 'chop', cook: 'pot' },
+    onion: { name: 'Cebola', fem: true, color: '#f0dfb4', dark: '#b8975a', leaf: '#7aa84a', chopTime: 2.4, prep: 'chop', cook: 'pot' },
     mushroom: { name: 'Cogumelo', color: '#c79f78', dark: '#7a5638', leaf: '#efe6da', chopTime: 1.6, prep: 'chop', cook: 'pot' },
   };
 })();
@@ -869,6 +869,58 @@
       }
     },
 
+    // Descreve, sem alterar nada, o que cada botão faria agora (para o controle no celular).
+    describe(p, s) {
+      const items = I(), h = p.held;
+      const t = s.state === 'playing' ? X.target(p, s.kitchen) : null;
+      let pick = h ? 'Soltar' : 'Pegar', pickOn = false, use = 'Usar', useOn = false;
+      if (t && t.fire) pick = 'Apague o fogo';
+      else if (t) {
+        switch (t.type) {
+          case 'crate': pickOn = !h; pick = 'Pegar'; break;
+          case 'pass': if (h && h.kind === 'plate' && h.food) { pick = 'Entregar'; pickOn = true; } break;
+          case 'trash':
+            if (h && (h.kind === 'ingredient' || (h.kind === 'pot' && (h.contents.length || h.burnt)) || (h.kind === 'plate' && h.food))) { pick = 'Jogar fora'; pickOn = true; }
+            break;
+          case 'return': if (!h && t.dirty) { pick = 'Pegar pratos'; pickOn = true; } else if (h && h.kind === 'dirtyStack') { pick = 'Soltar'; pickOn = true; } break;
+          case 'sink': if (h && h.kind === 'dirtyStack') { pick = 'Pôr na pia'; pickOn = true; } break;
+          case 'rack': if (!h && t.clean) { pick = 'Pegar prato'; pickOn = true; } else if (h && h.kind === 'plate' && !h.food) { pick = 'Guardar'; pickOn = true; } break;
+          default: {
+            const it = t.item;
+            if (!h && it) { pick = 'Pegar'; pickOn = true; }
+            else if (h && !it) { pick = 'Soltar'; pickOn = !(t.type === 'board' && h.kind !== 'ingredient') && !(t.type === 'stove' && h.kind !== 'pot'); }
+            else if (h && it) {
+              if ((it.kind === 'pot' && items.potCanAccept(it, h)) || (h.kind === 'pot' && items.potCanAccept(h, it))) { pick = 'Pôr na panela'; pickOn = true; }
+              else if ((h.kind === 'plate' && it.kind === 'pot' && !h.food && items.potServable(it)) || (h.kind === 'pot' && it.kind === 'plate' && !it.food && items.potServable(h))) { pick = 'Servir'; pickOn = true; }
+            }
+          }
+        }
+        if (!h && t.type === 'board' && t.item && t.item.kind === 'ingredient' && t.item.state === 'whole') { use = 'Cortar'; useOn = true; }
+        if (!h && t.type === 'sink' && t.dirty) { use = 'Lavar'; useOn = true; }
+      }
+      if (h && h.kind === 'extinguisher') { use = 'Apagar'; useOn = true; }
+      return { pick, pickOn, use, useOn, held: X.heldName(h), heldColor: X.heldColor(h) };
+    },
+    heldName(h) {
+      if (!h) return 'Mãos livres';
+      if (h.kind === 'ingredient') { const d = PP.data.ingredients[h.type]; return d.name + (h.state === 'chopped' ? (d.fem ? ' cortada' : ' cortado') : ''); }
+      if (h.kind === 'pot') return h.burnt ? 'Panela queimada' : h.contents.length ? `Panela (${h.contents.length} de ${PP.data.cooking.pot.capacity})` : 'Panela vazia';
+      if (h.kind === 'plate') {
+        if (!h.food) return 'Prato limpo';
+        const r = PP.recipes.match(h.food);
+        return r ? PP.data.recipes[r].name : 'Sopa errada (jogue fora)';
+      }
+      if (h.kind === 'dirtyStack') return h.n === 1 ? '1 prato sujo' : h.n + ' pratos sujos';
+      if (h.kind === 'extinguisher') return 'Extintor';
+      return '';
+    },
+    heldColor(h) {
+      if (!h) return '';
+      if (h.kind === 'ingredient') return PP.data.ingredients[h.type].color;
+      if (h.kind === 'plate') { const r = h.food && PP.recipes.match(h.food); return r ? PP.data.recipes[r].color : '#ffffff'; }
+      return { pot: '#aab4bf', dirtyStack: '#b39a6d', extinguisher: '#e0352a' }[h.kind] || '';
+    },
+
     // Ação contínua (segurar o botão): cortar e lavar. Exige mãos livres.
     use(p, s, dt, busy) {
       p.working = null;
@@ -1343,7 +1395,7 @@
       }
       const s = this.slots[i];
       if (s.cid && s.cid !== cid) this.byConn.delete(s.cid);
-      s.cid = cid; s.online = true; s.last = performance.now();
+      s.cid = cid; s.online = true; s.last = performance.now(); s.ctxKey = null;
       s.prevPick = s.in.pick = 0; s.prevDash = s.in.dash = 0;
       this.byConn.set(cid, s);
       const look = PP.data.characters[i];
@@ -1417,6 +1469,17 @@
       }
       const sc = this.screen();
       if (sc !== this.lastScreen) { this.lastScreen = sc; this.changed(); }
+      // Contexto de cada jogador (rótulos dos botões e o que está segurando), ~10x por segundo.
+      const ses = PP.app.session;
+      if (ses && !PP.app.preview && now - (this.ctxAt || 0) > 100) {
+        this.ctxAt = now;
+        for (const s of this.slots) {
+          if (!s || !s.online || !ses.players[s.index]) continue;
+          const d = PP.interaction.describe(ses.players[s.index], ses);
+          const key = JSON.stringify(d);
+          if (key !== s.ctxKey) { s.ctxKey = key; this.host.send(s.cid, { t: 'ctx', ...d }); }
+        }
+      }
     },
     endFrame() {
       if (!this.active) return;

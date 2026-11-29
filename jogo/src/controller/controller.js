@@ -45,13 +45,20 @@
     } else if (m.t === 'state') {
       screen = m.screen; canNext = m.canNext; renderScreen(m);
     } else if (m.t === 'buzz') buzz(m.p);
+    else if (m.t === 'ctx') {
+      $('l-pick').textContent = m.pick; $('l-use').textContent = m.use;
+      $('b-pick').classList.toggle('off', !m.pickOn); $('b-use').classList.toggle('off', !m.useOn);
+      $('held-name').textContent = m.held;
+      $('held').classList.toggle('has', !!m.heldColor);
+      $('held-dot').style.background = m.heldColor || 'transparent';
+    }
     else if (m.t === 'pong') {
       const ms = Math.round(performance.now() - m.at);
       rtt = rtt == null ? ms : Math.round(rtt * 0.7 + ms * 0.3);
       setStatus(`Sala ${code} · ${rtt} ms${rtt > 120 ? ' (Wi-Fi lenta)' : ''}`);
     }
   }
-  function setStatus(t) { $('status').textContent = t; }
+  function setStatus(t) { $('status').textContent = t; $('status').classList.toggle('live', connected); }
 
   // ---------- telas contextuais ----------
   function showMsg(title, text, actions) {
@@ -66,6 +73,7 @@
   const cmd = (c) => () => { if (client) client.send({ t: 'cmd', c }); buzz([15]); };
   function renderScreen(m) {
     $('b-pause').hidden = screen !== 'playing';
+    if (screen !== 'playing') { $('l-pick').textContent = 'Pegar'; $('l-use').textContent = 'Usar'; $('held-name').textContent = 'Mãos livres'; $('held').classList.remove('has'); $('held-dot').style.background = 'transparent'; }
     if (screen === 'playing') { $('ov-msg').hidden = true; return; }
     if (screen === 'lobby') showMsg('Na sala!', `${m.level}. ${m.players} ${m.players > 1 ? 'jogadores conectados' : 'jogador conectado'}.`, [['Começar', cmd('start')], ['Trocar fase', cmd('level')]]);
     else if (screen === 'paused') showMsg('Pausa', 'O jogo está pausado na TV.', [['Continuar', cmd('resume')], ['Reiniciar fase', cmd('restart')], ['Voltar à sala', cmd('lobby')]]);
@@ -77,15 +85,25 @@
   $('b-pause').addEventListener('click', cmd('pause'));
 
   // ---------- joystick ----------
-  const zone = $('stick'), base = $('stick-base'), knob = $('stick-knob');
+  // Em repouso a base fica visível embaixo à esquerda; ao tocar, ela vai para onde o polegar está.
+  const zone = $('stick'), base = $('stick-base'), knob = $('stick-knob'), hint = $('stick-hint');
   let stickId = null, ox = 0, oy = 0;
   const R = 60;
+  const place = (x, y, kx = x, ky = y) => { base.style.left = x + 'px'; base.style.top = y + 'px'; knob.style.left = kx + 'px'; knob.style.top = ky + 'px'; };
+  function rest() {
+    const r = zone.getBoundingClientRect();
+    const x = Math.max(90, Math.min(r.width * 0.42, r.width - 90)), y = Math.max(90, r.height - Math.min(130, r.height * 0.4));
+    place(x, y);
+    hint.style.top = Math.max(4, y - 112) + 'px';
+  }
+  rest();
+  window.addEventListener('resize', () => { if (stickId === null) rest(); });
   zone.addEventListener('pointerdown', (e) => {
     if (stickId !== null) return;
     stickId = e.pointerId; try { zone.setPointerCapture(e.pointerId); } catch (err) { /* toque sintético */ }
     const r = zone.getBoundingClientRect(); ox = e.clientX - r.left; oy = e.clientY - r.top;
-    base.style.left = knob.style.left = ox + 'px'; base.style.top = knob.style.top = oy + 'px';
-    base.hidden = knob.hidden = false;
+    place(ox, oy);
+    zone.classList.add('active'); hint.hidden = true;
   });
   zone.addEventListener('pointermove', (e) => {
     if (e.pointerId !== stickId) return;
@@ -93,13 +111,13 @@
     let dx = e.clientX - r.left - ox, dy = e.clientY - r.top - oy;
     const d = Math.hypot(dx, dy);
     if (d > R) { dx = dx / d * R; dy = dy / d * R; }
-    knob.style.left = ox + dx + 'px'; knob.style.top = oy + dy + 'px';
+    place(ox, oy, ox + dx, oy + dy);
     const n = Math.hypot(dx, dy) / R;
     const dead = 0.18;
     if (n < dead) { state.mx = state.my = 0; } else { const k = Math.min(1, (n - dead) / (1 - dead)) / n; state.mx = +(dx / R * k).toFixed(2); state.my = +(dy / R * k).toFixed(2); }
     dirty = true;
   });
-  const stickEnd = (e) => { if (e.pointerId !== stickId) return; stickId = null; state.mx = state.my = 0; base.hidden = knob.hidden = true; dirty = true; };
+  const stickEnd = (e) => { if (e.pointerId !== stickId) return; stickId = null; state.mx = state.my = 0; zone.classList.remove('active'); rest(); dirty = true; };
   zone.addEventListener('pointerup', stickEnd); zone.addEventListener('pointercancel', stickEnd);
 
   // ---------- botões ----------

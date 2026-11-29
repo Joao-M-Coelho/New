@@ -72,7 +72,7 @@
       }
       const s = this.slots[i];
       if (s.cid && s.cid !== cid) this.byConn.delete(s.cid);
-      s.cid = cid; s.online = true; s.last = performance.now();
+      s.cid = cid; s.online = true; s.last = performance.now(); s.ctxKey = null;
       s.prevPick = s.in.pick = 0; s.prevDash = s.in.dash = 0;
       this.byConn.set(cid, s);
       const look = PP.data.characters[i];
@@ -146,6 +146,17 @@
       }
       const sc = this.screen();
       if (sc !== this.lastScreen) { this.lastScreen = sc; this.changed(); }
+      // Contexto de cada jogador (rótulos dos botões e o que está segurando), ~10x por segundo.
+      const ses = PP.app.session;
+      if (ses && !PP.app.preview && now - (this.ctxAt || 0) > 100) {
+        this.ctxAt = now;
+        for (const s of this.slots) {
+          if (!s || !s.online || !ses.players[s.index]) continue;
+          const d = PP.interaction.describe(ses.players[s.index], ses);
+          const key = JSON.stringify(d);
+          if (key !== s.ctxKey) { s.ctxKey = key; this.host.send(s.cid, { t: 'ctx', ...d }); }
+        }
+      }
     },
     endFrame() {
       if (!this.active) return;
