@@ -76,6 +76,7 @@
       }
       for (const o of overlays) o();
       this.particles(s);
+      if (s.def.dark) this.darkness(s, k);
       this.floaters(s);
       ctx.restore();
       if (!preview) this.hud(s);
@@ -243,6 +244,26 @@
       ctx.fillStyle = '#2b2b2b'; ctx.fillRect(cx - T * 0.05, cy - T * 0.3, T * 0.08, T * 0.09);
       ctx.strokeStyle = '#2b2b2b'; ctx.lineWidth = Math.max(2, T * 0.04); ctx.beginPath();
       ctx.moveTo(cx, cy - T * 0.27); ctx.quadraticCurveTo(cx + T * 0.2, cy - T * 0.3, cx + T * 0.17, cy - T * 0.1); ctx.stroke();
+    }
+    // Escuridão: luz em volta dos cozinheiros; estações importantes têm brilho próprio.
+    darkness(s, k) {
+      const T = this.T;
+      if (!this.dk) { this.dk = document.createElement('canvas'); this.dkx = this.dk.getContext('2d'); }
+      const c = this.dk, x = this.dkx;
+      if (c.width !== this.cv.width || c.height !== this.cv.height) { c.width = this.cv.width; c.height = this.cv.height; }
+      x.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, this.W, this.H);
+      x.fillStyle = 'rgba(8,4,18,0.8)';
+      x.fillRect(this.X(0) - T, this.Y(0) - T * 1.2, k.w * T + 2 * T, k.h * T + 2.4 * T);
+      x.globalCompositeOperation = 'destination-out';
+      const light = (px, py, r, a) => { const g = x.createRadialGradient(px, py, 0, px, py, r); g.addColorStop(0, `rgba(0,0,0,${a})`); g.addColorStop(0.65, `rgba(0,0,0,${a * 0.75})`); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.beginPath(); x.arc(px, py, r, 0, 7); x.fill(); };
+      const flick = 1 + Math.sin(s.elapsed * 7) * 0.03;
+      for (const p of s.players) light(this.X(p.x), this.Y(p.y) - T * 0.3, T * 2.7 * flick, 1);
+      for (const t of k.all()) {
+        const busy = t.item && t.item.kind === 'container' && t.item.contents.length;
+        if (t.type === 'pass' || t.fire || busy || t.portal) light(this.X(t.x + 0.5), this.Y(t.y + 0.5) - this.d, T * (t.fire ? 1.6 : 0.9), t.fire ? 1 : 0.7);
+      }
+      this.ctx.drawImage(c, 0, 0, this.W, this.H);
     }
     portal(t) {
       const ctx = this.ctx, T = this.T, cx = this.X(t.x) + T / 2, cy = this.Y(t.y) + T / 2, a = performance.now() / 400;

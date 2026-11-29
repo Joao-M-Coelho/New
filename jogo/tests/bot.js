@@ -18,9 +18,8 @@
     // ---------- navegação ----------
     neighbors(x, y) {
       const k = this.s.kitchen, out = [];
-      for (const [dx, dy] of DIRS) { const nx = x + dx, ny = y + dy; if (!k.solid(nx, ny)) out.push([nx, ny]); }
-      const t = k.tile(x, y);
-      if (t && t.pair) out.push([t.pair.x, t.pair.y]);
+      // entrar num portal é um passo que termina no par
+      for (const [dx, dy] of DIRS) { const nx = x + dx, ny = y + dy; if (k.solid(nx, ny)) continue; const n = k.tile(nx, ny); out.push(n.pair ? [n.pair.x, n.pair.y] : [nx, ny]); }
       return out;
     }
     bfs() {
@@ -56,13 +55,19 @@
     run(st) {
       const p = this.p, k = this.s.kitchen;
       if (st.go) {
+        const cur = k.tile(Math.floor(p.x), Math.floor(p.y));
+        if (cur && cur.pair && p.portalLock !== cur) { const ddx = cur.x + 0.5 - p.x, ddy = cur.y + 0.5 - p.y, dd = Math.hypot(ddx, ddy) || 1; this.out.mx = ddx / dd; this.out.my = ddy / dd; return false; }
         const { D, prev } = this.bfs();
         const stand = this.standFor(st.go, D);
         if (!stand || D[stand.y][stand.x] === Infinity) return false; // ponte fechada: espera
         let c = [stand.x, stand.y], path = [];
         const sx = Math.floor(p.x), sy = Math.floor(p.y);
         while (c && !(c[0] === sx && c[1] === sy)) { path.unshift(c); c = prev[c[0] + ',' + c[1]]; }
-        const tgt = path.length ? path[0] : [stand.x, stand.y];
+        let tgt = path.length ? path[0] : [stand.x, stand.y];
+        if (Math.abs(tgt[0] - sx) + Math.abs(tgt[1] - sy) > 1) { // salto por portal: mira o portal vizinho
+          const via = DIRS.map(([ddx, ddy]) => k.tile(sx + ddx, sy + ddy)).find((n) => n && n.pair && n.pair.x === tgt[0] && n.pair.y === tgt[1]);
+          if (via) tgt = [via.x, via.y];
+        }
         const tx = tgt[0] + 0.5, ty = tgt[1] + 0.5, dx = tx - p.x, dy = ty - p.y, d = Math.hypot(dx, dy);
         const ice = (k.tile(sx, sy) || {}).ice;
         if (!path.length && d < (ice ? 0.22 : 0.16) && (!ice || Math.hypot(p.vx, p.vy) < 1.2)) return true;
