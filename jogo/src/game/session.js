@@ -107,8 +107,8 @@
     }
     countPots() {
       let n = 0;
-      for (const row of this.kitchen.tiles) for (const t of row) if (t.item && t.item.kind === 'pot') n++;
-      for (const p of this.players) if (p.held && p.held.kind === 'pot') n++;
+      for (const row of this.kitchen.tiles) for (const t of row) if (t.item && t.item.kind === 'container') n++;
+      for (const p of this.players) if (p.held && p.held.kind === 'container') n++;
       return n;
     }
   }

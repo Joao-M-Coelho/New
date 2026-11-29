@@ -1,166 +1,283 @@
-// Robô de teste: joga a fase andando de verdade (busca de caminho em grade),
-// sem teletransporte. Serve para provar que a fase é completável e medir o ritmo.
+// Robô de teste: joga a fase andando de verdade (busca de caminho em grade, portais),
+// sem teletransporte. Prova que a fase é completável e mede o ritmo para calibrar estrelas.
+// Organiza "trabalhos" por pedido: partes de recipiente (sopa, grelhado, fritura, pizza)
+// e partes diretas (pão, alface cortada) montadas num prato de apoio perto da janela.
 (function () {
   const PP = window.PP;
+  const DIRS = [[0, 1], [0, -1], [1, 0], [-1, 0]];
+  const CTYPE = { soup: 'pot', grill: 'pan', fried: 'basket', pizza: 'tray' };
+  const count = (list) => { const c = {}; for (const k of list) c[k] = (c[k] || 0) + 1; return c; };
+
   class Bot {
     constructor(session, index, opts = {}) {
       this.s = session; this.p = session.players[index]; this.index = index;
-      this.plan = []; this.out = this.blank(); this.idle = 0; this.opts = opts;
-      this.role = opts.role || 'all';
+      this.plan = []; this.out = this.blank(); this.opts = opts; this.role = opts.role || 'all';
+      session.__jobs = session.__jobs || {};
     }
     blank() { return { mx: 0, my: 0, pick: false, use: false, dash: false }; }
-    standFor(t) {
-      const k = this.s.kitchen, opts = [];
-      for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) { const f = k.tile(t.x + dx, t.y + dy); if (f && f.type === 'floor') opts.push(f); }
-      const d = this.dist(); let best = null, bd = Infinity;
-      for (const f of opts) { const v = d[f.y][f.x]; if (v < bd) { bd = v; best = f; } }
-      return best;
-    }
-    dist() {
-      const k = this.s.kitchen, D = Array.from({ length: k.h }, () => Array(k.w).fill(Infinity));
-      const sx = Math.floor(this.p.x), sy = Math.floor(this.p.y), q = [[sx, sy]]; D[sy][sx] = 0;
-      while (q.length) { const [x, y] = q.shift(); for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) { const nx = x + dx, ny = y + dy; if (!k.solid(nx, ny) && D[ny][nx] === Infinity) { D[ny][nx] = D[y][x] + 1; q.push([nx, ny]); } } }
-      return D;
-    }
-    path(goal) {
-      const k = this.s.kitchen, prev = {}, sx = Math.floor(this.p.x), sy = Math.floor(this.p.y), key = (x, y) => x + ',' + y;
-      const q = [[sx, sy]]; prev[key(sx, sy)] = null;
-      while (q.length) {
-        const [x, y] = q.shift();
-        if (x === goal.x && y === goal.y) break;
-        for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) { const nx = x + dx, ny = y + dy; if (!k.solid(nx, ny) && !(key(nx, ny) in prev)) { prev[key(nx, ny)] = [x, y]; q.push([nx, ny]); } }
-      }
-      const out = []; let c = [goal.x, goal.y];
-      while (c && !(c[0] === sx && c[1] === sy)) { out.unshift(c); c = prev[key(c[0], c[1])]; }
+    // ---------- navegação ----------
+    neighbors(x, y) {
+      const k = this.s.kitchen, out = [];
+      for (const [dx, dy] of DIRS) { const nx = x + dx, ny = y + dy; if (!k.solid(nx, ny)) out.push([nx, ny]); }
+      const t = k.tile(x, y);
+      if (t && t.pair) out.push([t.pair.x, t.pair.y]);
       return out;
     }
-    // Passos de plano
+    bfs() {
+      const k = this.s.kitchen, D = Array.from({ length: k.h }, () => Array(k.w).fill(Infinity)), prev = {};
+      const sx = Math.floor(this.p.x), sy = Math.floor(this.p.y), q = [[sx, sy]];
+      if (!k.tile(sx, sy)) return { D, prev };
+      D[sy][sx] = 0;
+      while (q.length) {
+        const [x, y] = q.shift();
+        for (const [nx, ny] of this.neighbors(x, y)) if (D[ny][nx] === Infinity) { D[ny][nx] = D[y][x] + 1; prev[nx + ',' + ny] = [x, y]; q.push([nx, ny]); }
+      }
+      return { D, prev };
+    }
+    standFor(t, D) {
+      const k = this.s.kitchen; D = D || this.bfs().D;
+      let best = null, bd = Infinity;
+      for (const [dx, dy] of DIRS) { const f = k.tile(t.x + dx, t.y + dy); if (f && f.type === 'floor' && !f.blocked && !f.portal && D[f.y][f.x] < bd) { bd = D[f.y][f.x]; best = f; } }
+      return best;
+    }
+    reach(t) { const D = this.bfs().D; const f = this.standFor(t, D); return f ? D[f.y][f.x] : Infinity; }
+    near(list) { const D = this.bfs().D; let b = null, bd = Infinity; for (const t of list) { const f = this.standFor(t, D); if (f && D[f.y][f.x] < bd) { bd = D[f.y][f.x]; b = t; } } return b; }
     go(t) { return { go: t }; }
-    act(t) { return [this.go(t), { face: t, n: 0 }, { pick: true }]; }
+    act(t) { return t ? [this.go(t), { face: t, n: 0 }, { pick: true }] : [{ wait: 10 }]; }
     tick() {
       this.out = this.blank();
       if (!this.plan.length) this.plan = this.think();
       const step = this.plan[0];
       if (!step) return;
       step.age = (step.age || 0) + 1;
-      if (step.age === 60 * 8 && this.opts.log) this.opts.log.push({ t: +this.s.elapsed.toFixed(1), p: this.index, step: Object.keys(step).join(','), at: [+this.p.x.toFixed(2), +this.p.y.toFixed(2)], held: this.p.held && this.p.held.kind });
-      if (this.run(step)) this.plan.shift();
+      if (step.age > 60 * 12 && step.go) { this.plan = []; return; } // desiste e replaneja
+      if (this.run(step)) { this.plan.shift(); if (step.then) step.then(); }
     }
     run(st) {
-      const p = this.p;
+      const p = this.p, k = this.s.kitchen;
       if (st.go) {
-        if (!st.stand) st.stand = this.standFor(st.go);
-        if (!st.stand) return true;
-        const route = this.path(st.stand);
-        const tgt = route.length ? route[0] : [st.stand.x, st.stand.y];
+        const { D, prev } = this.bfs();
+        const stand = this.standFor(st.go, D);
+        if (!stand || D[stand.y][stand.x] === Infinity) { st.wait = (st.wait || 0) + 1; return st.wait > 120; }
+        let c = [stand.x, stand.y], path = [];
+        const sx = Math.floor(p.x), sy = Math.floor(p.y);
+        while (c && !(c[0] === sx && c[1] === sy)) { path.unshift(c); c = prev[c[0] + ',' + c[1]]; }
+        const tgt = path.length ? path[0] : [stand.x, stand.y];
         const tx = tgt[0] + 0.5, ty = tgt[1] + 0.5, dx = tx - p.x, dy = ty - p.y, d = Math.hypot(dx, dy);
-        if (!route.length && d < 0.16) return true;
-        // Desvia se ficar parado (outro cozinheiro no caminho).
+        const ice = (k.tile(sx, sy) || {}).ice;
+        if (!path.length && d < (ice ? 0.22 : 0.16) && (!ice || Math.hypot(p.vx, p.vy) < 1.2)) return true;
         st.prog = st.prog || { x: p.x, y: p.y, n: 0, side: 0 };
         if (Math.hypot(p.x - st.prog.x, p.y - st.prog.y) < 0.02) st.prog.n++; else { st.prog.n = 0; st.prog.x = p.x; st.prog.y = p.y; }
         if (st.prog.n > 20 && !st.prog.side) st.prog.side = 25;
         if (st.prog.side > 0) { st.prog.side--; this.out.mx = -dy / d - dx / d * 0.5; this.out.my = dx / d - dy / d * 0.5; if (!st.prog.side) st.prog.n = 0; return false; }
-        if (d > 0.02) { this.out.mx = dx / d; this.out.my = dy / d; }
-        if (this.opts.dash && route.length > 3 && d > 0.6) this.out.dash = true;
+        if (d > 0.02) {
+          let mx = dx / d, my = dy / d;
+          if (ice) { mx -= p.vx * 0.25; my -= p.vy * 0.25; const l = Math.hypot(mx, my) || 1; mx /= l; my /= l; } // freia no gelo
+          this.out.mx = mx; this.out.my = my;
+        }
+        if (this.opts.dash && path.length > 3 && d > 0.6 && !ice) this.out.dash = true;
         return false;
       }
       if (st.face) { this.out.mx = Math.sign(st.face.x - Math.floor(p.x)) * 0.5; this.out.my = Math.sign(st.face.y - Math.floor(p.y)) * 0.5; return ++st.n >= 2; }
       if (st.pick) { this.out.pick = true; return true; }
       if (st.useUntil) { this.out.use = true; st.t = (st.t || 0) + 1; return st.useUntil() || st.t > 600; }
-      if (st.wait) { st.t = (st.t || 0) + 1; return st.t >= st.wait; }
+      if (st.wait !== undefined) { st.t = (st.t || 0) + 1; return st.t >= st.wait; }
       return true;
+    }
+    // ---------- trabalhos por pedido ----------
+    jobs() {
+      const s = this.s, J = s.__jobs, live = new Set();
+      const list = s.orders.list.map((o) => { live.add(String(o.id)); return (J[o.id] = J[o.id] || { id: String(o.id), recipe: o.recipe, pending: {} }); });
+      for (const id of Object.keys(J)) if (!live.has(id)) { // pedido entregue ou perdido: solta o que era dele
+        for (const t of s.kitchen.all()) { if (t.job === id) { t.job = null; t.target = null; } if (t.stage === id) t.stage = null; }
+        delete J[id];
+      }
+      return list;
+    }
+    plateOf(job) { return this.s.kitchen.all().find((t) => t.stage === job.id && t.item && t.item.kind === 'plate'); }
+    missing(job) {
+      const k = this.s.kitchen, need = count(PP.recipes.list(job.recipe));
+      const pt = this.plateOf(job);
+      for (const part of (pt && pt.item.food ? pt.item.food.parts : [])) need[part]--;
+      for (const t of k.stations()) if (t.job === job.id && t.target) need[t.target]--;
+      for (const t of k.all()) if (t.job === job.id && t.target && !k.stations().includes(t)) need[t.target]--; // forma fora do forno
+      for (const [part, n] of Object.entries(job.pending)) need[part] = (need[part] || 0) - n;
+      for (const q of this.s.players) if (q.held && q.held.kind === 'plate' && q.held.__job === job.id && q.held.food) for (const part of q.held.food.parts) need[part]--;
+      return Object.entries(need).filter(([, n]) => n > 0).map(([p]) => p);
+    }
+    freeCounter(job) {
+      const k = this.s.kitchen, pass = k.of('pass')[0];
+      const opts = k.of('counter').filter((t) => !t.item && !t.fire && !t.stage && !t.dyn && this.reach(t) < Infinity);
+      opts.sort((a, b) => (Math.abs(a.x - pass.x) + Math.abs(a.y - pass.y)) - (Math.abs(b.x - pass.x) + Math.abs(b.y - pass.y)));
+      return opts[0];
     }
     think() {
       const s = this.s, k = s.kitchen, p = this.p, I = PP.items;
-      const stoves = k.of('stove'), rack = k.of('rack')[0], ret = k.of('return')[0], sink = k.of('sink')[0];
-      const pass = k.of('pass')[0], trash = k.of('trash')[0];
-      const boards = k.of('board'), crates = k.of('crate');
-      const all = [].concat(...k.tiles);
-      const near = (list) => { const d = this.dist(); let b = null, bd = Infinity; for (const t of list) { const f = this.standFor(t); if (f && d[f.y][f.x] < bd) { bd = d[f.y][f.x]; b = t; } } return b; };
+      const rack = k.of('rack')[0], ret = k.of('return')[0], sink = k.of('sink')[0], pass = k.of('pass')[0], trash = k.of('trash')[0];
       const can = (r) => this.role === 'all' || this.role === r;
       const free = (t) => (!t.claim || t.claim === this) && !t.fire;
-      const fires = all.filter((t) => t.fire);
-      const ingOf = (rid) => Object.keys(PP.data.recipes[rid].ingredients)[0];
-      if (p.held) {
-        if (p.held.kind === 'extinguisher') {
-          if (fires.length) { const f = near(fires); return [this.go(f), { face: f, n: 0 }, { useUntil: () => !f.fire }]; }
-          return this.act(near(all.filter((t) => t.type === 'counter' && !t.item && !t.fire)));
+      const all = k.all(), fires = all.filter((t) => t.fire);
+      const jobs = this.jobs();
+      const h = p.held;
+      // ---- algo na mão ----
+      if (h) {
+        if (h.kind === 'extinguisher') {
+          if (fires.length) { const f = this.near(fires); return [this.go(f), { face: f, n: 0 }, { useUntil: () => !f.fire }]; }
+          return this.act(this.near(all.filter((t) => t.type === 'counter' && !t.item && !t.fire && !t.stage)));
         }
-        if (p.held.kind === 'plate' && p.held.food) {
-          const rid = PP.recipes.match(p.held.food);
-          if (!rid) return this.act(trash);
-          if (s.orders.list.some((o) => o.recipe === rid)) return this.act(pass);
-          return [{ wait: 20 }];
+        if (h.kind === 'plate') {
+          const rid = h.food && PP.recipes.match(h.food);
+          if (rid && s.orders.list.some((o) => o.recipe === rid)) return this.act(pass);
+          const job = jobs.find((j) => j.id === h.__job);
+          if (job) { const spot = this.freeCounter(job); if (spot) { spot.stage = job.id; return this.act(spot); } }
+          if (h.food) return this.act(trash);
+          return this.act(rack);
         }
-        if (p.held.kind === 'plate') return this.act(rack);
-        if (p.held.kind === 'dirtyStack') return this.act(sink);
+        if (h.kind === 'dirtyStack') return this.act(sink);
+        if (h.kind === 'container') {
+          if (h.burnt || I.wrongMix(h)) return this.act(trash);
+          const st = this.near(k.stations().filter((t) => !t.item && t.type === I.def(h).station && !t.fire));
+          return this.act(st || this.near(all.filter((t) => t.type === 'counter' && !t.item)));
+        }
+        if (h.kind === 'ingredient' && this.dest && (this.dest.item || this.dest.type === 'board')) return this.act(this.dest);
         return this.act(trash);
       }
-      // Incêndio tem prioridade máxima.
-      if (fires.length && (can('serve') || this.role === 'all')) {
+      this.dest = null;
+      // ---- incêndio ----
+      if (fires.length) {
         const ext = all.find((t) => t.item && t.item.kind === 'extinguisher' && !t.fire);
         if (ext && !s.players.some((q) => q !== p && q.held && q.held.kind === 'extinguisher')) return this.act(ext);
       }
-      const ready = stoves.find((t) => t.item && I.potServable(t.item) && free(t));
-      if (can('serve') && ready && rack.clean > 0) {
-        ready.claim = this;
-        return [...this.act(rack), ...this.act(ready), { wait: 0, then: () => { ready.claim = null; } }];
+      if (can('serve')) {
+        // prato de apoio completo -> entrega
+        for (const job of jobs) {
+          const pt = this.plateOf(job);
+          if (pt && free(pt) && PP.recipes.match(pt.item.food) === job.recipe) { pt.claim = this; return [...this.act(pt), { wait: 0, then: () => { pt.claim = null; pt.stage = null; } }]; }
+        }
+        // recipiente pronto -> prato
+        for (const job of jobs) {
+          const ct = k.stations().find((t) => t.job === job.id && t.item && t.item.kind === 'container' && I.servable(t.item) && free(t));
+          if (!ct) continue;
+          const pt = this.plateOf(job);
+          if (PP.recipes.list(job.recipe).length === 1 || pt) {
+            if (pt && !free(pt)) continue;
+            if (!pt && !rack.clean) continue;
+            ct.claim = this; if (pt) pt.claim = this;
+            const plan = pt ? [...this.act(pt), { wait: 0, then: () => { if (p.held) p.held.__job = job.id; pt.stage = null; pt.claim = null; } }] : [...this.act(rack), { wait: 0, then: () => { if (p.held) p.held.__job = job.id; } }];
+            return [...plan, ...this.act(ct), { wait: 0, then: () => { ct.claim = null; if (!ct.item || !ct.item.contents.length) { ct.job = null; ct.target = null; } } }];
+          }
+          if (rack.clean) return [...this.act(rack), { wait: 0, then: () => { if (p.held) p.held.__job = job.id; } }];
+        }
+        const bad = k.stations().find((t) => t.item && t.item.kind === 'container' && (t.item.burnt || I.wrongMix(t.item)) && free(t));
+        if (bad) return [...this.act(bad), ...this.act(trash)];
+        if ((ret.dirty > 0 || sink.dirty > 0) && (rack.clean === 0 || this.role === 'serve') && free(sink)) {
+          sink.claim = this;
+          const plan = ret.dirty > 0 ? [...this.act(ret), ...this.act(sink)] : [this.go(sink), { face: sink, n: 0 }];
+          return plan.concat([{ useUntil: () => sink.dirty === 0, then: () => { sink.claim = null; } }]);
+        }
       }
-      const burnt = stoves.find((t) => t.item && t.item.burnt && free(t));
-      if (can('serve') && burnt) return [...this.act(burnt), ...this.act(trash), ...this.act(burnt)];
-      const washNow = ret.dirty > 0 || sink.dirty > 0;
-      if (can('serve') && washNow && (rack.clean === 0 || this.role === 'serve') && free(sink)) {
-        sink.claim = this;
-        const plan = ret.dirty > 0 ? [...this.act(ret), ...this.act(sink)] : [this.go(sink), { face: sink, n: 0 }];
-        return plan.concat([{ useUntil: () => sink.dirty === 0, then: () => { sink.claim = null; } }]);
+      if (can('prep')) {
+        for (const job of jobs) {
+          const plan = this.prepFor(job);
+          if (plan) return plan;
+        }
       }
-      // Quais receitas faltam começar (pedidos menos panelas já dedicadas a elas).
-      const need = s.orders.list.map((o) => o.recipe);
-      for (const t of stoves) {
-        const ing = t.item && !t.item.burnt && (t.item.contents[0] || t.assign);
-        if (!ing) continue;
-        const i = need.findIndex((r) => ingOf(r) === ing);
-        if (i >= 0) need.splice(i, 1);
-      }
-      const usable = stoves.filter((t) => free(t) && t.item && t.item.kind === 'pot' && !t.item.burnt && !I.potServable(t.item));
-      let fill = usable.find((t) => (t.item.contents.length || t.assign) && t.item.contents.length + (t.pending || 0) < 3);
-      if (!fill && need.length) { fill = usable.find((t) => !t.item.contents.length && !t.assign && !(t.pending)); if (fill) fill.assign = ingOf(need[0]); }
-      const board = boards.find((b) => !b.item && free(b));
-      if (can('prep') && fill && board) {
-        const ing = fill.item.contents[0] || fill.assign;
-        board.claim = this; fill.pending = (fill.pending || 0) + 1;
-        return [...this.act(near(crates.filter((c) => c.ingredient === ing && !c.fire))), ...this.act(board), { useUntil: () => board.item && board.item.state === 'chopped' },
-          { pick: true, then: () => { board.claim = null; } }, ...this.act(fill),
-          { wait: 0, then: () => { fill.pending--; if (fill.item && fill.item.contents.length >= 3) fill.assign = null; } }];
-      }
+      if (can('serve') && ret.dirty > 0 && free(sink)) return [...this.act(ret), ...this.act(sink), { useUntil: () => sink.dirty === 0 }];
       return [{ wait: 10 }];
     }
+    prepFor(job) {
+      const s = this.s, k = s.kitchen, I = PP.items, p = this.p;
+      const rack = k.of('rack')[0];
+      const free = (t) => (!t.claim || t.claim === this) && !t.fire;
+      // primeiro completa recipientes já reservados para este pedido
+      const mine = k.all().filter((t) => t.job === job.id && t.target && t.item && t.item.kind === 'container' && !t.item.burnt && t.item.contents.length + (t.pendingList || []).length < t.target.split(':')[1].split('+').length);
+      const parts = [...mine.map((t) => t.target), ...this.missing(job)];
+      for (const part of parts) {
+        const [pre, rest] = part.split(':');
+        if (CTYPE[pre]) {
+          const want = rest.split('+');
+          // recipiente já deste trabalho, ou um livre (vazio ou com conteúdo compatível)
+          const fits = (c) => { const have = count(c.contents), need = count(want); return Object.keys(have).every((x) => have[x] <= (need[x] || 0)); };
+          let ct = mine.find((t) => t.target === part) || null;
+          if (!ct && k.all().some((t) => t.job === job.id && t.target === part)) continue;
+          if (!ct) {
+            ct = k.all().filter((t) => !t.job && t.item && t.item.kind === 'container' && t.item.ctype === CTYPE[pre] && !t.item.burnt && fits(t.item) && free(t) && this.reach(t) < Infinity)
+              .sort((a, b) => b.item.contents.length - a.item.contents.length)[0];
+            if (!ct) continue;
+            ct.job = job.id; ct.target = part;
+          }
+          const c = ct.item;
+          // forma de pizza fora do forno: leva ao forno primeiro
+          if (!k.stations().includes(ct)) {
+            const oven = k.stations().find((t) => !t.item && t.type === I.def(c).station && !t.fire);
+            if (!oven) continue;
+            ct.job = null; ct.target = null; oven.job = job.id; oven.target = part;
+            return [...this.act(ct), ...this.act(oven)];
+          }
+          const missingIng = count(want);
+          for (const x of c.contents) missingIng[x]--;
+          for (const x of ct.pendingList || []) missingIng[x]--;
+          const base = I.def(c).base;
+          let ing = Object.keys(missingIng).find((x) => missingIng[x] > 0 && (!base || (x === base) === !c.contents.concat(ct.pendingList || []).includes(base)));
+          if (!ing) continue;
+          return this.fetch(ing, PP.data.ingredients[ing].chop ? 'chopped' : 'whole', ct, () => { (ct.pendingList = ct.pendingList || []).push(ing); }, () => { ct.pendingList.splice(ct.pendingList.indexOf(ing), 1); });
+        }
+        // parte direta: precisa do prato de apoio
+        let pt = this.plateOf(job);
+        if (!pt) {
+          // adota prato órfão compatível
+          const orphan = k.all().find((t) => !t.stage && t.type === 'counter' && t.item && t.item.kind === 'plate' && t.item.food && PP.recipes.list(job.recipe).length >= t.item.food.parts.length && t.item.food.parts.every((x) => PP.recipes.list(job.recipe).includes(x)));
+          if (orphan) { orphan.stage = job.id; pt = orphan; }
+          else {
+            if (!rack.clean || s.players.some((q) => q.held && q.held.kind === 'plate' && q.held.__job === job.id)) continue;
+            return [...this.act(rack), { wait: 0, then: () => { if (p.held) p.held.__job = job.id; } }];
+          }
+        }
+        job.pending[part] = (job.pending[part] || 0) + 1;
+        const done = () => { job.pending[part]--; };
+        return this.fetch(pre, rest, pt, null, done, true);
+      }
+      return null;
+    }
+    // Busca ingrediente na caixa, corta se preciso e leva ao destino.
+    fetch(type, state, dest, onStart, onDone, preCounted) {
+      const k = this.s.kitchen;
+      const crate = this.near(k.of('crate').filter((c) => c.ingredient === type && !c.fire));
+      if (!crate) { if (onDone && preCounted) onDone(); return null; }
+      if (onStart) onStart();
+      const finish = { wait: 0, then: () => { if (onDone) onDone(); } };
+      if (state === 'chopped') {
+        const board = this.near(k.of('board').filter((b) => !b.item && (!b.claim || b.claim === this) && !b.fire));
+        if (!board) { if (onDone) onDone(); return null; }
+        board.claim = this;
+        this.dest = dest;
+        return [...this.act(crate), ...this.act(board), { useUntil: () => board.item && board.item.state === 'chopped' },
+          { pick: true, then: () => { board.claim = null; } }, ...this.act(dest), finish];
+      }
+      this.dest = dest;
+      return [...this.act(crate), ...this.act(dest), finish];
+    }
   }
-  // Os passos "then" rodam ao concluir.
-  const baseRun = Bot.prototype.run;
-  Bot.prototype.run = function (st) { const r = baseRun.call(this, st); if (r && st.then) st.then(); return r; };
+  window.TestBot = Bot;
 
   // Joga uma partida completa e devolve o resultado.
-  window.TestBot = Bot;
   window.playWithBots = function (players, seed, opts = {}) {
     const app = PP.app;
     app.start(opts.level || 0, players, seed);
     const s = app.session;
     const roles = opts.roles || [];
-    const log = [];
-    const bots = s.players.map((_, i) => new Bot(s, i, { dash: !!opts.dash, role: roles[i], log }));
+    const bots = s.players.map((_, i) => new Bot(s, i, { dash: !!opts.dash, role: roles[i] }));
     s.input = { forPlayer: (i) => bots[i].out };
     let guard = 0;
-    while (s.state !== 'ended' && guard++ < 60 * 400) {
+    while (s.state !== 'ended' && guard++ < 60 * 600) {
       if (opts.sabotageAt && Math.abs(s.elapsed - opts.sabotageAt) < 1 / 120) {
-        // Simula um descuido: uma panela queima no fogão e pega fogo.
-        const t = s.kitchen.of('stove').find((x) => x.item && x.item.kind === 'pot');
-        t.item.contents = ['onion', 'onion', 'onion']; t.item.burnt = true; PP.stations.ignite(s, t); t.claim = { sabotage: true };
-        setTimeout(() => {}, 0); s.__sab = t;
+        // Simula um descuido: um recipiente queima na estação e pega fogo.
+        const t = s.kitchen.stations().find((x) => x.item && x.item.kind === 'container' && !x.job);
+        if (t) { t.item.contents = [PP.items.def(t.item).accepts[0].split(':')[0]]; t.item.burnt = true; PP.stations.ignite(s, t); t.claim = { sabotage: true }; s.__sab = t; }
       }
       if (s.__sab && !s.__sab.fire) { s.__sab.claim = null; s.__sab = null; }
       bots.forEach((b) => b.tick()); s.update(1 / 60);
     }
-    return { score: s.score, stats: s.stats, plates: s.countPlates(), pots: s.countPots(), state: s.state, log: log.slice(0, 6), fireLeft: [].concat(...s.kitchen.tiles).filter((t) => t.fire).length };
+    return { score: s.score, stats: s.stats, plates: s.countPlates(), pots: s.countPots(), state: s.state, fireLeft: s.kitchen.all().filter((t) => t.fire).length };
   };
 })();

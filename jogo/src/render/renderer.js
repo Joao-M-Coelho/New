@@ -101,7 +101,8 @@
       // Lateral e tampo.
       ctx.fillStyle = t.type === 'pass' ? '#39434d' : C.front; ctx.fillRect(x, y + T, T, d);
       ctx.fillStyle = C.frontDark; ctx.fillRect(x, y + T + d - 3, T, 3);
-      const topCol = { stove: C.steel, pass: '#4c5a67', sink: C.steel, trash: '#9aa3ad' }[t.type] || C.top;
+      if (t.type === 'void') { this.voidTile(t, x, y + d, s); return; }
+      const topCol = { stove: C.steel, fryer: C.steel, oven: '#a5553a', pass: '#4c5a67', sink: C.steel, trash: '#9aa3ad' }[t.type] || C.top;
       ctx.fillStyle = topCol; ctx.fillRect(x, y, T, T);
       ctx.fillStyle = 'rgba(0,0,0,0.12)'; ctx.fillRect(x, y + T - 2, T, 2);
       if (topCol === C.top) { ctx.fillStyle = C.topEdge; ctx.fillRect(x, y + T * 0.48, T, 1); }
@@ -121,9 +122,24 @@
           break;
         case 'stove': {
           ctx.fillStyle = C.stoveTop; rr(ctx, x + T * 0.08, y + T * 0.08, T * 0.84, T * 0.84, T * 0.1); ctx.fill();
-          const on = t.item && t.item.kind === 'pot' && t.item.contents.length && !t.item.burnt;
+          const on = t.item && t.item.kind === 'container' && t.item.contents.length && !t.item.burnt;
           circle(ctx, cx, cy, T * 0.3, C.burner);
           circle(ctx, cx, cy, T * 0.24, null, on ? `rgba(255,${120 + Math.floor(Math.sin(s.elapsed * 12) * 30)},40,0.95)` : '#4a4e57', T * 0.05);
+          break;
+        }
+        case 'fryer': {
+          ctx.fillStyle = '#3b3f46'; rr(ctx, x + T * 0.08, y + T * 0.08, T * 0.84, T * 0.84, T * 0.1); ctx.fill();
+          const hot = t.item && t.item.kind === 'container' && t.item.contents.length && !t.item.burnt;
+          ctx.fillStyle = hot ? '#f0b53a' : '#c99a3a'; rr(ctx, x + T * 0.16, y + T * 0.16, T * 0.68, T * 0.68, T * 0.08); ctx.fill();
+          if (hot) for (let i = 0; i < 4; i++) circle(ctx, x + T * (0.25 + ((i * 0.37 + s.elapsed * 0.7) % 0.5)), y + T * (0.3 + (i % 2) * 0.35), T * 0.03, 'rgba(255,255,255,0.6)');
+          break;
+        }
+        case 'oven': {
+          ctx.fillStyle = '#7d3b27'; rr(ctx, x + T * 0.06, y + T * 0.06, T * 0.88, T * 0.88, T * 0.18); ctx.fill();
+          for (let r2 = 0; r2 < 3; r2++) for (let c2 = 0; c2 < 3; c2++) { ctx.fillStyle = (r2 + c2) % 2 ? '#94492f' : '#8a4029'; ctx.fillRect(x + T * (0.1 + c2 * 0.27), y + T * (0.1 + r2 * 0.27), T * 0.25, T * 0.25); }
+          const on = t.item && t.item.kind === 'container' && t.item.contents.length && !t.item.burnt;
+          ctx.fillStyle = on ? `rgba(255,${140 + Math.floor(Math.sin(s.elapsed * 8) * 30)},50,0.9)` : '#2a1a14';
+          ctx.beginPath(); ctx.arc(cx, cy + T * 0.08, T * 0.26, Math.PI, 0); ctx.lineTo(cx + T * 0.26, cy + T * 0.3); ctx.lineTo(cx - T * 0.26, cy + T * 0.3); ctx.closePath(); ctx.fill();
           break;
         }
         case 'pass': {
@@ -203,6 +219,16 @@
       ctx.strokeStyle = '#2b2b2b'; ctx.lineWidth = Math.max(2, T * 0.04); ctx.beginPath();
       ctx.moveTo(cx, cy - T * 0.27); ctx.quadraticCurveTo(cx + T * 0.2, cy - T * 0.3, cx + T * 0.17, cy - T * 0.1); ctx.stroke();
     }
+    voidTile(t, x, y, s) {
+      const ctx = this.ctx, T = this.T, th = this.theme || {};
+      ctx.fillStyle = th.void || '#14212c'; ctx.fillRect(x, y, T + 0.5, T + 0.5);
+      if (th.water) {
+        ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.lineWidth = 2;
+        const o = Math.sin(s.elapsed * 2 + t.x) * T * 0.06;
+        ctx.beginPath(); ctx.moveTo(x + T * 0.15 + o, y + T * 0.35); ctx.quadraticCurveTo(x + T * 0.35 + o, y + T * 0.25, x + T * 0.55 + o, y + T * 0.35); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(x + T * 0.4 - o, y + T * 0.7); ctx.quadraticCurveTo(x + T * 0.6 - o, y + T * 0.6, x + T * 0.8 - o, y + T * 0.7); ctx.stroke();
+      }
+    }
     knife(x, y, T) {
       const ctx = this.ctx;
       ctx.save(); ctx.translate(x, y); ctx.rotate(-0.6);
@@ -244,26 +270,70 @@
       if (it.kind === 'ingredient') {
         this.ingredient(it, cx, cy, T);
         if (onTile && it.state === 'whole' && it.chop > 0) overlays.push(() => this.bar(cx, cy - T * 0.62, it.chop, '#ffd24a'));
-      } else if (it.kind === 'pot') this.pot(it, cx, cy, T, s, overlays);
+      } else if (it.kind === 'container') this.container(it, cx, cy, T, s, overlays);
       else if (it.kind === 'plate') this.plate(it, cx, cy, T, false);
       else if (it.kind === 'dirtyStack') this.plateStack(cx, cy, T, it.n, true);
       else if (it.kind === 'extinguisher') this.extinguisher(cx, cy, T);
     }
-    ingredient(it, cx, cy, T) {
-      const ctx = this.ctx, def = PP.data.ingredients[it.type], r = T * 0.2;
-      if (it.state === 'whole') {
-        circle(ctx, cx, cy, r, def.color, def.dark, 2);
-        circle(ctx, cx - r * 0.35, cy - r * 0.35, r * 0.28, 'rgba(255,255,255,0.45)');
-        ctx.fillStyle = def.leaf;
-        ctx.beginPath(); ctx.ellipse(cx + r * 0.15, cy - r * 0.95, r * 0.45, r * 0.2, -0.4, 0, Math.PI * 2); ctx.fill();
-      } else {
+    // Desenha um ingrediente pelo formato; estado: whole | chopped | cooked | fried.
+    ingredient(it, cx, cy, T, state) {
+      const ctx = this.ctx, d = PP.data.ingredients[it.type], r = T * 0.2;
+      const st = state || it.state;
+      const col = st === 'cooked' ? d.cooked || d.dark : st === 'fried' ? d.cooked || '#e0a640' : d.color;
+      const dark = st === 'cooked' || st === 'fried' ? 'rgba(60,30,10,0.6)' : d.dark;
+      const shine = () => circle(ctx, cx - r * 0.35, cy - r * 0.35, r * 0.25, 'rgba(255,255,255,0.4)');
+      if (st === 'chopped') {
+        if (d.shape === 'leaf') { for (let i = 0; i < 3; i++) { ctx.fillStyle = i % 2 ? d.leaf : d.color; ctx.beginPath(); ctx.ellipse(cx + (i - 1) * r * 0.6, cy + (i % 2) * r * 0.3, r * 0.45, r * 0.3, i, 0, 7); ctx.fill(); } return; }
+        if (d.shape === 'blob') { ellipse(ctx, cx, cy, r * 1.15, r * 0.9, d.color); circle(ctx, cx, cy, r * 0.9, null, d.dark, 1.5); return; }
+        if (d.shape === 'steak' || d.shape === 'fish') { for (let i = 0; i < 2; i++) { ctx.fillStyle = col; rr(ctx, cx - r * 0.9 + i * r * 0.95, cy - r * 0.45, r * 0.8, r * 0.9, r * 0.25); ctx.fill(); ctx.strokeStyle = dark; ctx.lineWidth = 1.5; ctx.stroke(); } return; }
+        if (d.shape === 'tuber') { for (let i = 0; i < 4; i++) { ctx.fillStyle = d.leaf; ctx.fillRect(cx - r * 0.8 + i * r * 0.42, cy - r * 0.6 + (i % 2) * r * 0.2, r * 0.26, r * 1.1); } return; }
+        if (d.shape === 'wedge') { for (let i = 0; i < 3; i++) { ctx.fillStyle = d.color; ctx.fillRect(cx - r * 0.8 + i * r * 0.55, cy - r * 0.35 + (i % 2) * r * 0.2, r * 0.45, r * 0.45); } return; }
         const pts = [[-0.45, 0.1], [0.45, 0.05], [0, -0.35]];
         for (const [dx, dy] of pts) {
           const px = cx + dx * r * 1.3, py = cy + dy * r * 1.3;
           ctx.beginPath(); ctx.arc(px, py, r * 0.55, Math.PI, 0); ctx.closePath();
-          ctx.fillStyle = def.color; ctx.fill(); ctx.strokeStyle = def.dark; ctx.lineWidth = 1.5; ctx.stroke();
+          ctx.fillStyle = d.color; ctx.fill(); ctx.strokeStyle = d.dark; ctx.lineWidth = 1.5; ctx.stroke();
           ctx.beginPath(); ctx.arc(px, py - 1, r * 0.32, Math.PI, 0); ctx.closePath(); ctx.fillStyle = 'rgba(255,240,220,0.7)'; ctx.fill();
         }
+        return;
+      }
+      switch (d.shape) {
+        case 'leaf':
+          circle(ctx, cx, cy, r * 1.05, d.color, d.dark, 2);
+          ctx.strokeStyle = d.leaf; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(cx - r * 0.6, cy + r * 0.3); ctx.quadraticCurveTo(cx, cy - r * 0.2, cx + r * 0.6, cy + r * 0.3); ctx.stroke();
+          break;
+        case 'steak':
+          ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(cx, cy, r * 1.15, r * 0.8, -0.2, 0, 7); ctx.fill(); ctx.strokeStyle = dark; ctx.lineWidth = 2; ctx.stroke();
+          if (st === 'whole') { ctx.strokeStyle = d.leaf; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(cx + r * 0.3, cy, r * 0.35, r * 0.25, 0, 0, 7); ctx.stroke(); }
+          else { ctx.strokeStyle = 'rgba(40,20,10,0.6)'; ctx.lineWidth = 2; for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.moveTo(cx - r * 0.6, cy + i * r * 0.3 - r * 0.2); ctx.lineTo(cx + r * 0.6, cy + i * r * 0.3 + r * 0.2); ctx.stroke(); } }
+          break;
+        case 'fish':
+          ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(cx - r * 0.15, cy, r * 1.0, r * 0.55, 0, 0, 7); ctx.fill();
+          ctx.beginPath(); ctx.moveTo(cx + r * 0.7, cy); ctx.lineTo(cx + r * 1.3, cy - r * 0.5); ctx.lineTo(cx + r * 1.3, cy + r * 0.5); ctx.closePath(); ctx.fill();
+          if (st === 'whole') circle(ctx, cx - r * 0.7, cy - r * 0.1, r * 0.12, '#1c2a33');
+          break;
+        case 'tuber':
+          if (st === 'fried') { for (let i = 0; i < 5; i++) { ctx.fillStyle = i % 2 ? '#f6d061' : '#e9b740'; ctx.save(); ctx.translate(cx + (i - 2) * r * 0.32, cy); ctx.rotate((i - 2) * 0.18); ctx.fillRect(-r * 0.12, -r * 0.8, r * 0.24, r * 1.4); ctx.restore(); } break; }
+          ellipse(ctx, cx, cy, r * 1.05, r * 0.8, d.color); circle(ctx, cx + r * 0.3, cy - r * 0.2, r * 0.08, d.dark); circle(ctx, cx - r * 0.3, cy + r * 0.2, r * 0.08, d.dark);
+          break;
+        case 'wedge':
+          ctx.fillStyle = d.color; ctx.beginPath(); ctx.moveTo(cx - r, cy + r * 0.6); ctx.lineTo(cx + r, cy + r * 0.6); ctx.lineTo(cx + r * 0.6, cy - r * 0.7); ctx.closePath(); ctx.fill();
+          ctx.strokeStyle = d.dark; ctx.lineWidth = 1.5; ctx.stroke(); circle(ctx, cx + r * 0.2, cy + r * 0.1, r * 0.15, d.dark);
+          break;
+        case 'blob':
+          ellipse(ctx, cx, cy + r * 0.1, r * 1.0, r * 0.75, d.color); ellipse(ctx, cx - r * 0.2, cy - r * 0.15, r * 0.45, r * 0.3, '#fff6e6');
+          break;
+        case 'bun':
+          ellipse(ctx, cx, cy, r * 1.05, r * 0.85, d.color); ellipse(ctx, cx, cy - r * 0.1, r * 0.85, r * 0.6, '#efb96e');
+          for (const [sx, sy] of [[-0.3, -0.2], [0.2, -0.35], [0.35, 0], [-0.05, 0.05]]) ellipse(ctx, cx + sx * r, cy + sy * r, r * 0.08, r * 0.05, '#fff5dd');
+          break;
+        case 'cap':
+          ctx.fillStyle = d.leaf; ctx.fillRect(cx - r * 0.25, cy, r * 0.5, r * 0.7);
+          ctx.beginPath(); ctx.arc(cx, cy + r * 0.1, r * 0.95, Math.PI, 0); ctx.closePath(); ctx.fillStyle = d.color; ctx.fill(); ctx.strokeStyle = d.dark; ctx.lineWidth = 1.5; ctx.stroke();
+          break;
+        default:
+          circle(ctx, cx, cy, r, col, dark, 2); shine();
+          ctx.fillStyle = d.leaf; ctx.beginPath(); ctx.ellipse(cx + r * 0.15, cy - r * 0.95, r * 0.45, r * 0.2, -0.4, 0, Math.PI * 2); ctx.fill();
       }
     }
     soupColor(list) {
@@ -272,39 +342,111 @@
       const n = list.length || 1;
       return `rgb(${Math.round(r / n * 0.88)},${Math.round(g / n * 0.8)},${Math.round(b / n * 0.75)})`;
     }
-    pot(p, cx, cy, T, s, overlays) {
-      const ctx = this.ctx, I = PP.items, st = I.potState(p);
-      const rx = T * 0.32, ry = T * 0.27;
-      ctx.fillStyle = '#59636e'; rr(ctx, cx - rx - T * 0.13, cy - T * 0.04, T * 0.14, T * 0.08, 3); ctx.fill();
-      rr(ctx, cx + rx - 1, cy - T * 0.04, T * 0.14, T * 0.08, 3); ctx.fill();
-      ellipse(ctx, cx, cy + T * 0.05, rx, ry, '#6f7b88');
-      ellipse(ctx, cx, cy, rx, ry, '#cdd5dd');
-      ellipse(ctx, cx, cy, rx * 0.84, ry * 0.8, st === 'empty' ? '#47505a' : st === 'burnt' ? '#211b19' : this.soupColor(p.contents));
-      if (st === 'cooking' || st === 'waiting') {
-        for (let i = 0; i < p.contents.length; i++) {
-          const a = s.elapsed * 1.5 + i * 2.1;
-          circle(ctx, cx + Math.cos(a) * rx * 0.4, cy + Math.sin(a) * ry * 0.35, T * 0.05, 'rgba(255,255,255,0.35)');
+    // Recipientes: panela, frigideira, cesto de fritura, forma de pizza.
+    container(c, cx, cy, T, s, overlays) {
+      const ctx = this.ctx, I = PP.items, st = I.state(c), d = I.def(c);
+      if (c.ctype === 'pot') {
+        const rx = T * 0.32, ry = T * 0.27;
+        ctx.fillStyle = '#59636e'; rr(ctx, cx - rx - T * 0.13, cy - T * 0.04, T * 0.14, T * 0.08, 3); ctx.fill();
+        rr(ctx, cx + rx - 1, cy - T * 0.04, T * 0.14, T * 0.08, 3); ctx.fill();
+        ellipse(ctx, cx, cy + T * 0.05, rx, ry, '#6f7b88');
+        ellipse(ctx, cx, cy, rx, ry, '#cdd5dd');
+        ellipse(ctx, cx, cy, rx * 0.84, ry * 0.8, st === 'empty' ? '#47505a' : st === 'burnt' ? '#211b19' : this.soupColor(c.contents));
+        if (st === 'cooking' || st === 'waiting') for (let i = 0; i < c.contents.length; i++) { const a = s.elapsed * 1.5 + i * 2.1; circle(ctx, cx + Math.cos(a) * rx * 0.4, cy + Math.sin(a) * ry * 0.35, T * 0.05, 'rgba(255,255,255,0.35)'); }
+      } else if (c.ctype === 'pan') {
+        ctx.fillStyle = '#3b3f46'; ctx.save(); ctx.translate(cx, cy); ctx.rotate(0.5); rr(ctx, T * 0.22, -T * 0.04, T * 0.3, T * 0.08, 3); ctx.fill(); ctx.restore();
+        circle(ctx, cx, cy, T * 0.3, '#2b2e33'); circle(ctx, cx, cy, T * 0.25, '#4a4f57');
+        if (c.contents.length) {
+          const type = c.contents[0], done = st === 'ready' || st === 'overcooking';
+          if (st === 'burnt') circle(ctx, cx, cy, T * 0.17, '#1d1513');
+          else this.ingredient({ type }, cx, cy, T * 0.9, done ? 'cooked' : st === 'cooking' && c.cook / I.required(c) > 0.5 ? 'cooked' : 'chopped');
+        }
+      } else if (c.ctype === 'basket') {
+        ctx.fillStyle = '#56616d'; rr(ctx, cx - T * 0.27, cy - T * 0.22, T * 0.54, T * 0.44, T * 0.08); ctx.fill();
+        ctx.strokeStyle = '#8f9aa6'; ctx.lineWidth = 1.5;
+        for (let i = 1; i < 5; i++) { ctx.beginPath(); ctx.moveTo(cx - T * 0.27 + i * T * 0.108, cy - T * 0.22); ctx.lineTo(cx - T * 0.27 + i * T * 0.108, cy + T * 0.22); ctx.stroke(); }
+        ctx.fillStyle = '#3b3f46'; ctx.fillRect(cx - T * 0.04, cy + T * 0.2, T * 0.08, T * 0.18);
+        if (c.contents.length) {
+          const type = c.contents[0];
+          if (st === 'burnt') { ctx.fillStyle = '#1d1513'; rr(ctx, cx - T * 0.2, cy - T * 0.15, T * 0.4, T * 0.3, 6); ctx.fill(); }
+          else this.ingredient({ type }, cx, cy, T * 0.85, st === 'ready' || st === 'overcooking' ? 'fried' : 'chopped');
+        }
+      } else if (c.ctype === 'tray') {
+        circle(ctx, cx, cy, T * 0.33, '#4a4f57'); circle(ctx, cx, cy, T * 0.29, '#2f3338');
+        if (c.contents.length) {
+          const baked = st === 'ready' || st === 'overcooking';
+          this.pizza(c.contents, cx, cy, T, st === 'burnt' ? 'burnt' : baked ? 'baked' : 'raw');
         }
       }
-      if (st !== 'empty') {
-        overlays.push(() => {
-          const top = cy - T * 0.62;
-          const cap = PP.data.cooking.pot.capacity;
-          // Pontos mostram quantos ingredientes já estão na panela.
-          for (let i = 0; i < cap; i++) {
-            const has = i < p.contents.length;
-            circle(this.ctx, cx - T * 0.18 + i * T * 0.18, top - T * 0.16, T * 0.065, has ? PP.data.ingredients[p.contents[i]].color : 'rgba(255,255,255,0.35)', '#1f242b', 1.5);
-          }
-          if (st === 'cooking') this.bar(cx, top, p.cook / I.potRequired(p), '#5fe0a8');
-          else if (st === 'waiting') this.bar(cx, top, p.contents.length / PP.data.cooking.pot.capacity, '#5fe0a8');
-          else if (st === 'ready') this.icon('ok', cx, top + T * 0.04, T * 0.15);
-          else if (st === 'overcooking') {
-            const left = (p.cook - I.potRequired(p) - PP.data.cooking.pot.warnAfter) / (PP.data.cooking.pot.burnAfter - PP.data.cooking.pot.warnAfter);
-            if (Math.floor(s.elapsed * 6) % 2) this.icon('warn', cx, top - T * 0.02, T * 0.16);
-            this.bar(cx, top + T * 0.18, 1 - left, '#ff7a4a');
-          } else if (st === 'burnt') this.icon('burnt', cx, top + T * 0.04, T * 0.15);
-        });
+      if (st !== 'empty') overlays.push(() => this.containerBadge(c, st, cx, cy, T, s));
+    }
+    containerBadge(c, st, cx, cy, T, s) {
+      const I = PP.items, d = I.def(c), top = cy - T * 0.62;
+      if (d.capacity > 1) {
+        for (let i = 0; i < d.capacity; i++) {
+          const has = i < c.contents.length;
+          circle(this.ctx, cx - (d.capacity - 1) * T * 0.09 + i * T * 0.18, top - T * 0.16, T * 0.065, has ? PP.data.ingredients[c.contents[i]].color : 'rgba(255,255,255,0.35)', '#1f242b', 1.5);
+        }
       }
+      if (I.wrongMix(c)) { this.icon('burnt', cx, top + T * 0.04, T * 0.15); return; }
+      if (st === 'cooking') this.bar(cx, top, c.cook / I.required(c), '#5fe0a8');
+      else if (st === 'waiting') this.bar(cx, top, Math.min(1, c.contents.length / d.capacity), '#5fe0a8');
+      else if (st === 'ready') this.icon('ok', cx, top + T * 0.04, T * 0.15);
+      else if (st === 'overcooking') {
+        const left = (c.cook - I.required(c) - d.warnAfter) / (d.burnAfter - d.warnAfter);
+        if (Math.floor(s.elapsed * 6) % 2) this.icon('warn', cx, top - T * 0.02, T * 0.16);
+        this.bar(cx, top + T * 0.18, 1 - left, '#ff7a4a');
+      } else if (st === 'burnt') this.icon('burnt', cx, top + T * 0.04, T * 0.15);
+    }
+    pizza(contents, cx, cy, T, mode) {
+      const ctx = this.ctx, has = (k) => contents.includes(k);
+      if (mode === 'burnt') { circle(ctx, cx, cy, T * 0.26, '#2a1d17'); return; }
+      if (has('dough')) { circle(ctx, cx, cy, T * 0.26, mode === 'baked' ? '#d99a4e' : '#f1dfbe'); circle(ctx, cx, cy, T * 0.21, mode === 'baked' ? '#e7b26a' : '#f6e8cf'); }
+      if (has('tomato')) circle(ctx, cx, cy, T * 0.19, mode === 'baked' ? '#c63b2a' : '#e5483f');
+      if (has('cheese')) { ctx.fillStyle = mode === 'baked' ? '#f8d46a' : '#f6cf4a'; for (const [a, b] of [[-0.08, -0.06], [0.07, -0.08], [0.0, 0.07], [-0.1, 0.07], [0.1, 0.06]]) { ctx.beginPath(); ctx.ellipse(cx + a * T, cy + b * T, T * 0.06, T * 0.045, a * 9, 0, 7); ctx.fill(); } }
+      if (has('mushroom')) for (const [a, b] of [[-0.05, -0.1], [0.11, 0.0], [-0.09, 0.1]]) circle(ctx, cx + a * T, cy + b * T, T * 0.035, '#a67f5c', '#6d4b32', 1);
+      if (has('meat')) for (const [a, b] of [[0.05, -0.1], [-0.12, 0.0], [0.08, 0.11]]) circle(ctx, cx + a * T, cy + b * T, T * 0.035, '#7a3a2c');
+    }
+    // Desenha a comida montada no prato a partir das partes.
+    food(parts, cx, cy, T) {
+      const ctx = this.ctx;
+      const soup = parts.find((p) => p.startsWith('soup:'));
+      const pizza = parts.find((p) => p.startsWith('pizza:'));
+      if (pizza) { this.pizza(pizza.split(':')[1].split('+'), cx, cy - T * 0.01, T * 0.95, 'baked'); return; }
+      if (soup) {
+        const ings = soup.split(':')[1].split('+');
+        ellipse(ctx, cx, cy - T * 0.01, T * 0.17, T * 0.13, this.soupColor(ings));
+        circle(ctx, cx - T * 0.05, cy - T * 0.04, T * 0.03, 'rgba(255,255,255,0.5)');
+        ctx.fillStyle = '#3f9b4a'; ctx.beginPath(); ctx.ellipse(cx + T * 0.06, cy - T * 0.03, T * 0.04, T * 0.02, 0.5, 0, Math.PI * 2); ctx.fill();
+        return;
+      }
+      const has = (k) => parts.includes(k);
+      if (has('bun:whole')) {
+        // hambúrguer em camadas
+        ellipse(ctx, cx, cy + T * 0.04, T * 0.18, T * 0.08, '#d89a4f');
+        let y = cy + T * 0.01;
+        if (has('grill:meat')) { ellipse(ctx, cx, y, T * 0.17, T * 0.07, '#6b3e24'); y -= T * 0.04; }
+        if (has('lettuce:chopped')) { ellipse(ctx, cx, y, T * 0.19, T * 0.05, '#7cc85a'); y -= T * 0.03; }
+        if (has('tomato:chopped')) { ellipse(ctx, cx, y, T * 0.15, T * 0.04, '#e5483f'); y -= T * 0.03; }
+        ellipse(ctx, cx, y - T * 0.03, T * 0.18, T * 0.1, '#e2a65a'); ellipse(ctx, cx - T * 0.04, y - T * 0.06, T * 0.06, T * 0.03, '#f3c98a');
+        return;
+      }
+      // composição livre: cada parte em volta do centro
+      const n = parts.length;
+      parts.forEach((part, i) => {
+        const a = (i / n) * Math.PI * 2 - Math.PI / 2, rad = n > 1 ? T * 0.09 : 0;
+        this.part(part, cx + Math.cos(a) * rad, cy + Math.sin(a) * rad * 0.8, T * (n > 1 ? 0.6 : 0.8));
+      });
+    }
+    // Ícone de uma parte de receita (ingrediente pronto ou saída de recipiente).
+    part(part, cx, cy, T) {
+      const [pre, rest] = part.split(':');
+      if (PP.data.ingredients[pre]) return this.ingredient({ type: pre }, cx, cy, T, rest);
+      const first = rest.split('+')[0];
+      if (pre === 'grill') return this.ingredient({ type: first }, cx, cy, T, 'cooked');
+      if (pre === 'fried') return this.ingredient({ type: first }, cx, cy, T, 'fried');
+      if (pre === 'pizza') return this.pizza(rest.split('+'), cx, cy, T * 0.8, 'baked');
+      if (pre === 'soup') { ellipse(this.ctx, cx, cy, T * 0.2, T * 0.15, '#eef2f5'); ellipse(this.ctx, cx, cy, T * 0.15, T * 0.11, this.soupColor(rest.split('+'))); }
     }
     plate(it, cx, cy, T, dirty) {
       const ctx = this.ctx;
@@ -312,12 +454,7 @@
       ellipse(ctx, cx, cy, T * 0.3, T * 0.24, dirty ? '#e6e0d2' : '#ffffff');
       ellipse(ctx, cx, cy, T * 0.2, T * 0.16, dirty ? '#d9d0bd' : '#eef2f5');
       if (dirty) { circle(ctx, cx - T * 0.08, cy - T * 0.03, T * 0.05, '#a68c63'); circle(ctx, cx + T * 0.1, cy + T * 0.05, T * 0.04, '#b39a6d'); }
-      if (it.food) {
-        const col = it.food.burnt ? '#211b19' : this.soupColor(it.food.ingredients);
-        ellipse(ctx, cx, cy - T * 0.01, T * 0.17, T * 0.13, col);
-        circle(ctx, cx - T * 0.05, cy - T * 0.04, T * 0.03, 'rgba(255,255,255,0.5)');
-        ctx.fillStyle = '#3f9b4a'; ctx.beginPath(); ctx.ellipse(cx + T * 0.06, cy - T * 0.03, T * 0.04, T * 0.02, 0.5, 0, Math.PI * 2); ctx.fill();
-      }
+      if (it.food && it.food.parts && it.food.parts.length) this.food(it.food.parts, cx, cy, T);
     }
 
     // ---- cozinheiros ----
@@ -485,11 +622,23 @@
       // prato da receita
       const T0 = this.T; this.T = Math.min(h * 0.55, 56);
       const bowlY = h * 0.47;
-      this.plate({ food: { ingredients: PP.recipes.list(o.recipe), burnt: false } }, w * 0.27, bowlY, this.T, false);
-      // ingredientes
-      const list = PP.recipes.list(o.recipe);
-      const gx = w * 0.52, gap = Math.min(20, (w * 0.46) / list.length);
-      list.forEach((ing, k) => this.ingredient({ type: ing, state: 'chopped' }, gx + k * gap + gap / 2, bowlY + 2, gap * 1.6));
+      this.plate({ food: { parts: PP.recipes.list(o.recipe) } }, w * 0.24, bowlY, this.T, false);
+      // ingredientes de cada parte; recipientes ganham um traço da cor da estação
+      const groups = PP.recipes.list(o.recipe).map((part) => {
+        const [pre, rest] = part.split(':');
+        if (PP.data.ingredients[pre]) return { items: [{ type: pre, state: rest }] };
+        const station = { soup: '#8a96a3', grill: '#4a4f57', fried: '#e0a640', pizza: '#a5553a' }[pre];
+        return { items: rest.split('+').map((t) => ({ type: t, state: PP.data.ingredients[t].chop ? 'chopped' : 'whole' })), station };
+      });
+      const total = groups.reduce((n, g) => n + g.items.length, 0) + (groups.length - 1) * 0.4;
+      const gx = w * 0.46, gap = Math.min(20, (w * 0.5) / total);
+      let cxp = gx;
+      for (const g of groups) {
+        const start = cxp;
+        for (const it of g.items) { this.ingredient(it, cxp + gap / 2, bowlY, gap * 1.5); cxp += gap; }
+        if (g.station) { ctx.fillStyle = g.station; rr(ctx, start + 2, bowlY + gap * 0.55, cxp - start - 4, 3, 1.5); ctx.fill(); }
+        cxp += gap * 0.4;
+      }
       this.T = T0;
       // tempo restante
       const col = frac > 0.5 ? '#3dbf8f' : frac > 0.25 ? '#f2a531' : '#e24b3b';

@@ -179,7 +179,7 @@ function assert(c, msg) { if (!c) throw new Error(msg); }
     await place(0, 5.5, 5.5, 0, 1); await tap('Space');
     let s = await state(); assert(s.held[0] && s.held[0].kind === 'plate' && s.rack === 2, 'pegar prato');
     await place(0, 7.5, 1.5, 0, -1); await tap('Space');
-    s = await state(); assert(s.held[0].food && s.held[0].food.ingredients.length === 3, 'sopa não foi para o prato');
+    s = await state(); assert(s.held[0].food && s.held[0].food.parts[0] === 'soup:tomato+tomato+tomato', 'sopa não foi para o prato');
     assert(s.pot1.contents.length === 0 && !s.pot1.burnt, 'panela não esvaziou');
   });
   await test('12/13/14 entrega reconhece o pedido e pontua', async () => {
@@ -206,7 +206,7 @@ function assert(c, msg) { if (!c) throw new Error(msg); }
     await place(0, 9.5, 2.5, 1, 0); await tap('Space');
     let s = await state(); assert(s.held[0] && s.held[0].kind === 'plate', 'prato vazio foi aceito');
     // sopa com só 1 tomate
-    await ev(() => { const p = PP.app.session.players[0]; p.held.food = { kind: 'soup', ingredients: ['tomato'], burnt: false }; });
+    await ev(() => { const p = PP.app.session.players[0]; p.held.food = { parts: ['soup:tomato'] }; });
     await tap('Space'); s = await state(); assert(s.held[0] && s.held[0].food, 'receita errada foi aceita');
     await place(0, 2.5, 5.5, 0, 1); await tap('Space'); // lixeira limpa o prato
     s = await state(); assert(s.held[0] && s.held[0].kind === 'plate' && !s.held[0].food, 'lixeira');
@@ -222,9 +222,9 @@ function assert(c, msg) { if (!c) throw new Error(msg); }
     let s = await state(); assert(s.pot2.burnt, 'não queimou');
     await place(0, 8.5, 1.5, 0, -1); await tap('Space');
     await ev(() => PP.app.session.kitchen.tile(5, 6)); // sem efeito
-    s = await state(); assert(s.held[0] && s.held[0].kind === 'pot', 'pegar panela');
+    s = await state(); assert(s.held[0] && s.held[0].kind === 'container', 'pegar panela');
     await place(0, 5.5, 5.5, 0, 1);
-    await tap('Space'); s = await state(); assert(s.held[0] && s.held[0].kind === 'pot', 'panela queimada caiu no escorredor');
+    await tap('Space'); s = await state(); assert(s.held[0] && s.held[0].kind === 'container', 'panela queimada caiu no escorredor');
     await place(0, 2.5, 5.5, 0, 1); await tap('Space');
     s = await state(); assert(s.held[0] && s.held[0].contents.length === 0 && !s.held[0].burnt, 'lixeira não limpou');
     await place(0, 8.5, 1.5, 0, -1); await tap('Space');
@@ -239,7 +239,7 @@ function assert(c, msg) { if (!c) throw new Error(msg); }
       const s = PP.app.session; s.orders.list = []; s.orders.spawn(); s.orders.spawn(); s.orders.spawn(); s.orders.combo = 0;
     });
     for (let i = 0; i < 2; i++) {
-      await ev(() => { const s = PP.app.session; s.players[0].held = PP.items.plate(); s.players[0].held.food = { kind: 'soup', ingredients: ['tomato', 'tomato', 'tomato'], burnt: false }; s.kitchen.tile(5, 6).clean--; });
+      await ev(() => { const s = PP.app.session; s.players[0].held = PP.items.plate(); s.players[0].held.food = { parts: ['soup:tomato+tomato+tomato'] }; s.kitchen.tile(5, 6).clean--; });
       await place(0, 9.5, 2.5, 1, 0); await tap('Space');
     }
     const s = await state(); assert(s.combo === 2, 'combo ' + s.combo);
@@ -423,13 +423,19 @@ function assert(c, msg) { if (!c) throw new Error(msg); }
     await place(0, 10.5, 2.5, 1, 0); await tap('Space');
     const s = await state(); assert(!s.held[0] && s.stats.delivered === 1, 'não entregou: ' + JSON.stringify(s.held[0]));
   });
-  await test('1-2 sopa misturada (tomate + cebola) é recusada e vai para o lixo', async () => {
-    await ev(() => { const p = PP.app.session.players[0]; p.held = PP.items.plate(); p.held.food = { kind: 'soup', ingredients: ['tomato', 'onion', 'onion'], burnt: false }; PP.app.session.kitchen.tile(6, 5).clean--; });
-    await place(0, 10.5, 2.5, 1, 0); await tap('Space');
-    let s = await state(); assert(s.held[0] && s.held[0].food, 'mistura foi aceita');
-    await place(0, 2.5, 4.5, 0, 1); await tap('Space');
-    s = await state(); assert(s.held[0] && !s.held[0].food, 'lixo não limpou o prato');
+  await test('1-2 sopa misturada (tomate + cebola) não pode ser servida e vai para o lixo', async () => {
+    await ev(() => { const pot = PP.app.session.kitchen.tile(4, 0).item; pot.contents = ['tomato', 'onion', 'onion']; pot.cook = 20; });
+    await advance(15);
+    let st = await ev(() => ({ st: PP.items.state(PP.app.session.kitchen.tile(4, 0).item), wrong: PP.items.wrongMix(PP.app.session.kitchen.tile(4, 0).item) }));
+    assert(st.st === 'waiting' && st.wrong, 'mistura: ' + JSON.stringify(st));
     await place(0, 6.5, 4.5, 0, 1); await tap('Space');
+    await place(0, 4.5, 1.5, 0, -1); await tap('Space');
+    let s = await state(); assert(s.held[0] && s.held[0].kind === 'plate' && !s.held[0].food, 'serviu a mistura');
+    await place(0, 6.5, 4.5, 0, 1); await tap('Space');
+    await place(0, 4.5, 1.5, 0, -1); await tap('Space');
+    await place(0, 2.5, 4.5, 0, 1); await tap('Space');
+    s = await state(); assert(s.held[0] && s.held[0].kind === 'container' && !s.held[0].contents.length, 'lixo não esvaziou');
+    await place(0, 4.5, 1.5, 0, -1); await tap('Space');
   });
   await test('1-2 panela queimada no fogão pega fogo depois de 4 s', async () => {
     await ev(() => { const p = PP.app.session.kitchen.tile(3, 0).item; p.contents = ['tomato', 'tomato', 'tomato']; p.cook = 12 + 10.9; });
@@ -467,7 +473,7 @@ function assert(c, msg) { if (!c) throw new Error(msg); }
   await test('1-2 depois do incêndio: panela vai ao lixo e o fogão volta a cozinhar', async () => {
     await place(0, 1.5, 1.5, 0, -1); await tap('Space'); // larga o extintor no balcão (1,0)
     await place(0, 3.5, 1.5, 0, -1); await tap('Space');
-    let s = await state(); assert(s.held[0] && s.held[0].kind === 'pot' && s.held[0].burnt, 'pegar panela queimada');
+    let s = await state(); assert(s.held[0] && s.held[0].kind === 'container' && s.held[0].burnt, 'pegar panela queimada');
     await place(0, 2.5, 4.5, 0, 1); await tap('Space');
     await place(0, 3.5, 1.5, 0, -1); await tap('Space');
     await ev(() => { PP.app.session.kitchen.tile(3, 0).item.contents = ['tomato']; });
