@@ -4,7 +4,7 @@
   const params = new URLSearchParams(location.search);
   PP.isTV = /SMART-TV|SmartTV|Tizen|Web0S|WebOS|NetCast|BRAVIA|HbbTV|AFT|CrKey|GoogleTV|Android TV|\bTV\b/i.test(navigator.userAgent);
   const app = (PP.app = {
-    test: params.has('test'),
+    test: params.has('test'), showFps: params.has('fps'),
     input: new PP.Input(),
     audio: new PP.Audio(),
     levelIndex: 0,
@@ -67,7 +67,9 @@
     const loop = (now) => {
       acc += Math.min(0.1, (now - last) / 1000); last = now;
       let n = 0;
-      while (acc >= STEP && n < 6) { app.step(STEP); acc -= STEP; n++; }
+      const maxSteps = PP.isTV ? 3 : 6;
+      while (acc >= STEP && n < maxSteps) { app.step(STEP); acc -= STEP; n++; }
+      if (acc > STEP * 3) acc = 0; // TV atrasada: não tenta recuperar tudo (evita trancos em cadeia)
       // Com menu, pausa ou resultado na frente, a cozinha quase não muda: desenha ~2x por segundo.
       const s = app.session, idle = !s || app.preview || s.paused || s.state === 'ended';
       if (!idle || now - lastDraw > 500) { app.render(); lastDraw = now; }

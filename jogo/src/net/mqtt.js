@@ -62,7 +62,9 @@
     close() { this.open = false; clearInterval(this.ping); try { this.raw(new Uint8Array([0xe0, 0])); this.ws.close(); } catch (e) { /* já fechado */ } }
   }
   Mqtt.brokers = () => { const q = new URLSearchParams(location.search).get('mqtt'); const list = q ? q.split(',') : BROKERS.slice();
-    return new URLSearchParams(location.search).get('nosupa') ? list : ['supabase:'].concat(list); }; // Supabase primeiro
+    if (new URLSearchParams(location.search).get('nosupa') || !PP.Supa) return list;
+    const own = []; for (let i = 0; i < PP.Supa.count; i++) own.push('supabase:' + i);
+    return own.concat(list); }; // Supabase primeiro
   Mqtt.label = (url) => (url.match(/\/\/([^.:/]+(?:\.[^.:/]+)?)/) || [])[1] || url;
   // Escolhe o cliente pela URL: 'supabase:' usa o Realtime do Supabase; o resto, MQTT.
   Mqtt.create = (url, h) => (url.indexOf('supabase:') === 0 && PP.Supa ? new PP.Supa(h) : new Mqtt(h));

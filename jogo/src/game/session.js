@@ -38,7 +38,7 @@
       if (!this.floaters.some((f) => f.text === text && f.life > 0.9)) this.float(x, y, text, '#ffb3a7', 0.8);
     }
     denyTile(t, text) { this.deny(t.x + 0.5, t.y - 0.2, text); }
-    particle(o) { if (this.fx.length < 400) this.fx.push(o); }
+    particle(o) { if (this.fx.length < (PP.isTV ? 60 : 400) && (!PP.isTV || Math.random() < 0.5)) this.fx.push(o); } // TV: menos partículas
     puff(x, y, color, n) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28; this.particle({ x, y, vx: Math.cos(a) * 1.5, vy: Math.sin(a) * 1.5, life: 0.4, max: 0.4, color, size: 0.08, kind: 'dot' }); } }
     bits(x, y, color) { for (let i = 0; i < 3; i++) this.particle({ x: x + (Math.random() - 0.5) * 0.3, y, vx: (Math.random() - 0.5) * 2.5, vy: -1.5 - Math.random() * 1.5, g: 9, life: 0.45, max: 0.45, color, size: 0.06, kind: 'dot' }); }
     steam(x, y) { this.particle({ x: x + (Math.random() - 0.5) * 0.3, y, vx: (Math.random() - 0.5) * 0.2, vy: -0.6, life: 1.1, max: 1.1, color: 'rgba(255,255,255,0.55)', size: 0.12, grow: 0.15, kind: 'smoke' }); }

@@ -32,8 +32,8 @@
       window.addEventListener('resize', () => this.resize());
     }
     resize() {
-      // TVs têm processador fraco: desenha em resolução normal para não travar o cursor.
-      const dpr = PP.isTV ? 1 : Math.min(2, window.devicePixelRatio || 1);
+      // TVs têm processador fraco: desenha a 75% e a tela estica (quase não se nota de longe).
+      const dpr = PP.isTV ? 0.75 : Math.min(2, window.devicePixelRatio || 1);
       this.W = this.cv.clientWidth || window.innerWidth; this.H = this.cv.clientHeight || window.innerHeight;
       this.cv.width = Math.round(this.W * dpr); this.cv.height = Math.round(this.H * dpr);
       this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -85,30 +85,43 @@
       if (!preview) this.hud(s);
     }
 
+    // Piso e paredes não mudam: ficam guardados numa imagem e só os efeitos são redesenhados.
     room(k) {
+      const ctx = this.ctx, T = this.T, th = this.theme || {};
+      const key = [k.def.id, k.w, k.h, T, this.W, this.H, this.ox, this.oy, this.dpr].join('|');
+      if (this.roomKey !== key || this.roomKitchen !== k) {
+        this.roomKey = key; this.roomKitchen = k;
+        const c = this.roomCanvas || (this.roomCanvas = document.createElement('canvas'));
+        c.width = this.cv.width; c.height = this.cv.height;
+        const main = this.ctx; this.ctx = c.getContext('2d'); this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+        this.roomStatic(k, th);
+        this.ctx = main;
+      }
+      ctx.drawImage(this.roomCanvas, 0, 0, this.W, this.H);
+      const lanes = (k.def.cars || []).map((c) => c.row);
+      for (let y = 0; y < k.h; y++) for (let x = 0; x < k.w; x++) {
+        const t = k.tiles[y][x];
+        if (t.portal && t.type === 'floor') this.portal(t);
+        if (lanes.includes(y) && this.sess && PP.traffic.laneWarn(this.sess, y)) { ctx.fillStyle = `rgba(255,80,40,${0.2 + 0.2 * Math.sin(performance.now() / 70)})`; ctx.fillRect(this.X(x), this.Y(y), T, T); }
+        if (t.warn && t.type === 'floor') { ctx.fillStyle = `rgba(255,190,40,${0.25 + 0.25 * Math.sin(performance.now() / 90)})`; ctx.fillRect(this.X(x), this.Y(y), T, T); }
+      }
+    }
+    roomStatic(k, th) {
       const ctx = this.ctx, T = this.T;
       const x0 = this.X(0), y0 = this.Y(0), w = k.w * T, h = k.h * T;
-      // Parede do fundo com azulejos.
-      const th = this.theme || {};
       ctx.fillStyle = th.wall || C.wall; rr(ctx, x0 - T * 0.3, y0 - T * 0.95, w + T * 0.6, h + T * 1.25, T * 0.25); ctx.fill();
       ctx.fillStyle = th.wallTile || C.wallTile;
       for (let i = 0; i < k.w * 2; i++) ctx.fillRect(x0 + i * T / 2 + 2, y0 - T * 0.85, T / 2 - 4, T * 0.22);
       ctx.fillStyle = C.wallTrim; ctx.fillRect(x0 - T * 0.3, y0 - T * 0.5, w + T * 0.6, T * 0.08);
-      // Piso quadriculado.
+      const lanes = (k.def.cars || []).map((c) => c.row);
       for (let y = 0; y < k.h; y++) for (let x = 0; x < k.w; x++) {
-        const t = k.tiles[y][x];
+        const t = k.tiles[y][x], lane = lanes.includes(y);
         ctx.fillStyle = (x + y) % 2 ? th.floorA || C.floorA : th.floorB || C.floorB;
         if (t.ice) ctx.fillStyle = (x + y) % 2 ? '#d7ecf8' : '#c6e3f3';
-        const lane = (k.def.cars || []).some((c) => c.row === y);
         if (lane) ctx.fillStyle = '#4a4f57';
         ctx.fillRect(this.X(x), this.Y(y), T + 0.5, T + 0.5);
         if (t.ice) { ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(this.X(x) + T * 0.2, this.Y(y) + T * 0.7); ctx.lineTo(this.X(x) + T * 0.45, this.Y(y) + T * 0.45); ctx.stroke(); }
-        if (t.portal && t.type === 'floor') this.portal(t, this.s || null);
-        if (lane) {
-          ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.fillRect(this.X(x) + T * 0.15, this.Y(y) + T * 0.46, T * 0.4, T * 0.08);
-          if (this.sess && PP.traffic.laneWarn(this.sess, y)) { ctx.fillStyle = `rgba(255,80,40,${0.2 + 0.2 * Math.sin(performance.now() / 70)})`; ctx.fillRect(this.X(x), this.Y(y), T, T); }
-        }
-        if (t.warn && t.type === 'floor') { ctx.fillStyle = `rgba(255,190,40,${0.25 + 0.25 * Math.sin(performance.now() / 90)})`; ctx.fillRect(this.X(x), this.Y(y), T, T); }
+        if (lane) { ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.fillRect(this.X(x) + T * 0.15, this.Y(y) + T * 0.46, T * 0.4, T * 0.08); }
       }
     }
 
@@ -258,9 +271,11 @@
     darkness(s, k) {
       const T = this.T;
       if (!this.dk) { this.dk = document.createElement('canvas'); this.dkx = this.dk.getContext('2d'); }
-      const c = this.dk, x = this.dkx;
-      if (c.width !== this.cv.width || c.height !== this.cv.height) { c.width = this.cv.width; c.height = this.cv.height; }
-      x.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      // A máscara de luz é um degradê: desenhada a 1/4 da resolução e esticada, pesa bem menos.
+      const c = this.dk, x = this.dkx, q = 0.25;
+      const cw = Math.ceil(this.W * q), ch = Math.ceil(this.H * q);
+      if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; }
+      x.setTransform(q, 0, 0, q, 0, 0);
       x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, this.W, this.H);
       x.fillStyle = 'rgba(8,4,18,0.8)';
       x.fillRect(this.X(0) - T, this.Y(0) - T * 1.2, k.w * T + 2 * T, k.h * T + 2.4 * T);
@@ -630,7 +645,15 @@
         ctx.font = `800 ${Math.round(Math.min(W, H) * 0.12)}px ${FD}`; ctx.lineWidth = 10; ctx.strokeStyle = 'rgba(20,24,30,0.9)'; ctx.strokeText(txt, W / 2, H / 2); ctx.fillStyle = '#fff'; ctx.fillText(txt, W / 2, H / 2);
       }
     }
+    fps() {
+      const now = performance.now();
+      this.frames = (this.frames || []).filter((t) => now - t < 1000); this.frames.push(now);
+      if (!(PP.isTV || PP.app.showFps)) return;
+      const ctx = this.ctx; ctx.font = `700 11px ${FB}`; ctx.textAlign = 'right'; ctx.fillStyle = 'rgba(200,215,230,0.7)';
+      ctx.fillText(this.frames.length + ' qps', this.W - 8, this.H - 4);
+    }
     hud(s) {
+      this.fps();
       if (s.teams) return this.hudVersus(s);
       const ctx = this.ctx, W = this.W, H = this.H;
       const pad = 14;
@@ -708,18 +731,36 @@
       const urgent = frac < 0.25;
       const shake = urgent ? Math.sin(s.elapsed * 30) * 1.5 : 0;
       const born = Math.min(1, (s.elapsed - o.born) / 0.25);
+      // Fundo, nome e desenho do prato não mudam: ficam guardados por pedido.
+      this.cards = this.cards || new Map();
+      const key = o.id + '|' + Math.round(w) + '|' + Math.round(h) + '|' + (i === 0) + '|' + this.dpr;
+      let img = this.cards.get(key);
+      if (!img) {
+        img = document.createElement('canvas'); img.width = Math.ceil((w + 4) * this.dpr); img.height = Math.ceil((h + 6) * this.dpr);
+        const main = this.ctx; this.ctx = img.getContext('2d'); this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+        this.orderCardStatic(o, w, h, i);
+        this.ctx = main;
+        if (this.cards.size > 40) this.cards.clear();
+        this.cards.set(key, img);
+      }
       ctx.save(); ctx.translate(x + shake, y - (1 - born) * 40); ctx.globalAlpha = born;
+      ctx.drawImage(img, 0, 0, img.width / this.dpr, img.height / this.dpr);
+      const col = frac > 0.5 ? '#3dbf8f' : frac > 0.25 ? '#f2a531' : '#e24b3b';
+      ctx.fillStyle = '#e5dccb'; rr(ctx, 8, h - 16, w - 16, 9, 4.5); ctx.fill();
+      ctx.fillStyle = col; rr(ctx, 8, h - 16, Math.max(9, (w - 16) * frac), 9, 4.5); ctx.fill();
+      ctx.restore();
+    }
+    orderCardStatic(o, w, h, i) {
+      const ctx = this.ctx;
       ctx.fillStyle = 'rgba(0,0,0,0.25)'; rr(ctx, 2, 4, w, h, 12); ctx.fill();
       ctx.fillStyle = C.paper; rr(ctx, 0, 0, w, h, 12); ctx.fill();
       if (i === 0) { ctx.strokeStyle = C.gold; ctx.lineWidth = 3; rr(ctx, 1.5, 1.5, w - 3, h - 3, 11); ctx.stroke(); }
       const r = PP.data.recipes[o.recipe];
       ctx.fillStyle = C.ink; ctx.font = `800 ${w < 120 ? 12 : 14}px ${FD}`; ctx.textAlign = 'left';
       ctx.fillText(r.name, 10, 19, w - 20);
-      // prato da receita
       const T0 = this.T; this.T = Math.min(h * 0.55, 56);
       const bowlY = h * 0.47;
       this.plate({ food: { parts: PP.recipes.list(o.recipe) } }, w * 0.24, bowlY, this.T, false);
-      // ingredientes de cada parte; recipientes ganham um traço da cor da estação
       const groups = PP.recipes.list(o.recipe).map((part) => {
         const [pre, rest] = part.split(':');
         if (PP.data.ingredients[pre]) return { items: [{ type: pre, state: rest }] };
@@ -736,11 +777,6 @@
         cxp += gap * 0.4;
       }
       this.T = T0;
-      // tempo restante
-      const col = frac > 0.5 ? '#3dbf8f' : frac > 0.25 ? '#f2a531' : '#e24b3b';
-      ctx.fillStyle = '#e5dccb'; rr(ctx, 8, h - 16, w - 16, 9, 4.5); ctx.fill();
-      ctx.fillStyle = col; rr(ctx, 8, h - 16, Math.max(9, (w - 16) * frac), 9, 4.5); ctx.fill();
-      ctx.restore();
     }
   }
   PP.Renderer = Renderer;

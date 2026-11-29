@@ -88,7 +88,7 @@
     status() {
       if (!this.h.onStatus) return;
       const direct = this.relayOnly ? 'sem suporte nesta TV' : this.peerFailed ? 'falhou' : this.ready && this.peer && this.peer.open ? 'ok' : 'conectando';
-      const ok = (this.relayStatus || []).filter((x) => x === 'ok').length, supa = PP.Mqtt.brokers()[0] === 'supabase:' ? ` (próprio: ${this.relayStatus[0]})` : '';
+      const ok = (this.relayStatus || []).filter((x) => x === 'ok').length, supa = PP.Mqtt.brokers()[0] === 'supabase:0' ? ` (São Paulo: ${this.relayStatus[0]})` : '';
       this.h.onStatus(`Conexão direta: ${direct} · servidores de mensagens: ${ok} de ${(this.relayStatus || []).length}${supa}`);
     }
     openLocal() {

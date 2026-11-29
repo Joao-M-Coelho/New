@@ -2664,7 +2664,10 @@ var __async = (__this, __arguments, generator) => {
   Mqtt.brokers = () => {
     const q = new URLSearchParams(location.search).get("mqtt");
     const list = q ? q.split(",") : BROKERS.slice();
-    return new URLSearchParams(location.search).get("nosupa") ? list : ["supabase:"].concat(list);
+    if (new URLSearchParams(location.search).get("nosupa") || !PP.Supa) return list;
+    const own = [];
+    for (let i = 0; i < PP.Supa.count; i++) own.push("supabase:" + i);
+    return own.concat(list);
   };
   Mqtt.label = (url) => (url.match(/\/\/([^.:/]+(?:\.[^.:/]+)?)/) || [])[1] || url;
   Mqtt.create = (url, h) => url.indexOf("supabase:") === 0 && PP.Supa ? new PP.Supa(h) : new Mqtt(h);
@@ -2675,8 +2678,10 @@ var __async = (__this, __arguments, generator) => {
 <script>/* src/net/supa.js */
 (function() {
   const PP = window.PP = window.PP || {};
-  const PROJECT = "https://rgmqiqehqkkcekfehbxd.supabase.co";
-  const KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJnbXFpcWVocWtrY2VrZmVoYnhkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5ODM1NjIsImV4cCI6MjExMDU1OTU2Mn0.NEhkF1p4Fn_YZLXVGUfg1oReqFIf5QObm_cg11GdLRk";
+  const PROJECTS = [
+    { url: "https://uultewkkeeybrrheayqo.supabase.co", key: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InV1bHRld2trZWV5YnJyaGVheXFvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5Nzg0NDAsImV4cCI6MjExMTU1NDQ0MH0.KQ_CTVUgG2Ztna77P2mHLZzXwbN6oHAlJa_BEoprjys" },
+    { url: "https://rgmqiqehqkkcekfehbxd.supabase.co", key: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJnbXFpcWVocWtrY2VrZmVoYnhkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5ODM1NjIsImV4cCI6MjExMDU1OTU2Mn0.NEhkF1p4Fn_YZLXVGUfg1oReqFIf5QObm_cg11GdLRk" }
+  ];
   const chan = (topic) => "realtime:pp-" + topic.replace(/^panela-de-pressao-v1\//, "").replace(/[^A-Za-z0-9]+/g, "-");
   class Supa {
     constructor(h) {
@@ -2688,10 +2693,13 @@ var __async = (__this, __arguments, generator) => {
       this.subs = [];
       this.topicOf = {};
     }
-    static url(base) {
+    static project(i) {
+      return PROJECTS[i] || PROJECTS[0];
+    }
+    static url(i) {
       const q = new URLSearchParams(location.search).get("supabase");
-      const root = q || PROJECT;
-      return root.replace(/^http/, "ws") + "/realtime/v1/websocket?apikey=" + KEY + "&vsn=1.0.0";
+      const pr = Supa.project(i);
+      return (q || pr.url).replace(/^http/, "ws") + "/realtime/v1/websocket?apikey=" + pr.key + "&vsn=1.0.0";
     }
     connect(url) {
       let ws, settled = false;
@@ -2706,8 +2714,9 @@ var __async = (__this, __arguments, generator) => {
         if (this.h.onFail) this.h.onFail(why);
       };
       const timer = setTimeout(() => fail("tempo esgotado"), 7e3);
+      this.key = Supa.project(+url.slice("supabase:".length) || 0).key;
       try {
-        ws = new WebSocket(Supa.url(url.slice("supabase:".length)));
+        ws = new WebSocket(Supa.url(+url.slice("supabase:".length) || 0));
       } catch (e) {
         return fail("n\xE3o abriu");
       }
@@ -2752,7 +2761,7 @@ var __async = (__this, __arguments, generator) => {
       if (this.joined[c]) return c;
       this.joined[c] = "joining";
       const ref = String(this.ref++);
-      this.raw({ topic: c, event: "phx_join", payload: { config: { broadcast: { self: false, ack: false }, presence: { key: "" }, postgres_changes: [] }, access_token: KEY }, ref, join_ref: ref });
+      this.raw({ topic: c, event: "phx_join", payload: { config: { broadcast: { self: false, ack: false }, presence: { key: "" }, postgres_changes: [] }, access_token: this.key }, ref, join_ref: ref });
       return c;
     }
     subscribe(topic) {
@@ -2776,6 +2785,7 @@ var __async = (__this, __arguments, generator) => {
       }
     }
   }
+  Supa.count = PROJECTS.length;
   PP.Supa = Supa;
 })();
 </script>
@@ -2913,7 +2923,7 @@ var __async = (__this, __arguments, generator) => {
     status() {
       if (!this.h.onStatus) return;
       const direct = this.relayOnly ? "sem suporte nesta TV" : this.peerFailed ? "falhou" : this.ready && this.peer && this.peer.open ? "ok" : "conectando";
-      const ok = (this.relayStatus || []).filter((x) => x === "ok").length, supa = PP.Mqtt.brokers()[0] === "supabase:" ? ` (pr\xF3prio: ${this.relayStatus[0]})` : "";
+      const ok = (this.relayStatus || []).filter((x) => x === "ok").length, supa = PP.Mqtt.brokers()[0] === "supabase:0" ? ` (S\xE3o Paulo: ${this.relayStatus[0]})` : "";
       this.h.onStatus(`Conex\xE3o direta: ${direct} \xB7 servidores de mensagens: ${ok} de ${(this.relayStatus || []).length}${supa}`);
     }
     openLocal() {
@@ -3121,7 +3131,7 @@ var __async = (__this, __arguments, generator) => {
   const PP = window.PP;
   const $ = (id) => document.getElementById(id);
   const state = { mx: 0, my: 0, use: false, pick: 0, dash: 0 };
-  let rtt = null;
+  let rtt = null, players = 1;
   let client = null, connected = false, screen = "lobby", canNext = false, dirty = true, lastSent = 0, retry = 0, code = "";
   let myId = null;
   try {
@@ -3180,6 +3190,7 @@ var __async = (__this, __arguments, generator) => {
     } else if (m.t === "state") {
       screen = m.screen;
       canNext = m.canNext;
+      players = m.players || 1;
       renderScreen(m);
     } else if (m.t === "buzz") buzz(m.p);
     else if (m.t === "ctx") {
@@ -3366,7 +3377,7 @@ var __async = (__this, __arguments, generator) => {
     if (!connected || !client) return;
     const now = performance.now();
     if (!force && !dirty && now - lastSent < 250) return;
-    if (!force && dirty && now - lastSent < (client.mq ? 80 : 33)) return;
+    if (!force && dirty && now - lastSent < (client.mq ? players <= 2 ? 50 : 80 : 33)) return;
     client.send(__spreadValues({ t: "in" }, state));
     lastSent = now;
     dirty = false;

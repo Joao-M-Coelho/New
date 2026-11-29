@@ -2930,8 +2930,9 @@ var __spreadValues = (a, b) => {
       this.deny(t.x + 0.5, t.y - 0.2, text);
     }
     particle(o) {
-      if (this.fx.length < 400) this.fx.push(o);
+      if (this.fx.length < (PP.isTV ? 60 : 400) && (!PP.isTV || Math.random() < 0.5)) this.fx.push(o);
     }
+    // TV: menos partículas
     puff(x, y, color, n) {
       for (let i = 0; i < n; i++) {
         const a = Math.random() * 6.28;
@@ -3232,7 +3233,10 @@ var __spreadValues = (a, b) => {
   Mqtt.brokers = () => {
     const q = new URLSearchParams(location.search).get("mqtt");
     const list = q ? q.split(",") : BROKERS.slice();
-    return new URLSearchParams(location.search).get("nosupa") ? list : ["supabase:"].concat(list);
+    if (new URLSearchParams(location.search).get("nosupa") || !PP.Supa) return list;
+    const own = [];
+    for (let i = 0; i < PP.Supa.count; i++) own.push("supabase:" + i);
+    return own.concat(list);
   };
   Mqtt.label = (url) => (url.match(/\/\/([^.:/]+(?:\.[^.:/]+)?)/) || [])[1] || url;
   Mqtt.create = (url, h) => url.indexOf("supabase:") === 0 && PP.Supa ? new PP.Supa(h) : new Mqtt(h);
@@ -3243,8 +3247,10 @@ var __spreadValues = (a, b) => {
 <script>/* src/net/supa.js */
 (function() {
   const PP = window.PP = window.PP || {};
-  const PROJECT = "https://rgmqiqehqkkcekfehbxd.supabase.co";
-  const KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJnbXFpcWVocWtrY2VrZmVoYnhkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5ODM1NjIsImV4cCI6MjExMDU1OTU2Mn0.NEhkF1p4Fn_YZLXVGUfg1oReqFIf5QObm_cg11GdLRk";
+  const PROJECTS = [
+    { url: "https://uultewkkeeybrrheayqo.supabase.co", key: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InV1bHRld2trZWV5YnJyaGVheXFvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5Nzg0NDAsImV4cCI6MjExMTU1NDQ0MH0.KQ_CTVUgG2Ztna77P2mHLZzXwbN6oHAlJa_BEoprjys" },
+    { url: "https://rgmqiqehqkkcekfehbxd.supabase.co", key: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJnbXFpcWVocWtrY2VrZmVoYnhkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5ODM1NjIsImV4cCI6MjExMDU1OTU2Mn0.NEhkF1p4Fn_YZLXVGUfg1oReqFIf5QObm_cg11GdLRk" }
+  ];
   const chan = (topic) => "realtime:pp-" + topic.replace(/^panela-de-pressao-v1\//, "").replace(/[^A-Za-z0-9]+/g, "-");
   class Supa {
     constructor(h) {
@@ -3256,10 +3262,13 @@ var __spreadValues = (a, b) => {
       this.subs = [];
       this.topicOf = {};
     }
-    static url(base) {
+    static project(i) {
+      return PROJECTS[i] || PROJECTS[0];
+    }
+    static url(i) {
       const q = new URLSearchParams(location.search).get("supabase");
-      const root = q || PROJECT;
-      return root.replace(/^http/, "ws") + "/realtime/v1/websocket?apikey=" + KEY + "&vsn=1.0.0";
+      const pr = Supa.project(i);
+      return (q || pr.url).replace(/^http/, "ws") + "/realtime/v1/websocket?apikey=" + pr.key + "&vsn=1.0.0";
     }
     connect(url) {
       let ws, settled = false;
@@ -3274,8 +3283,9 @@ var __spreadValues = (a, b) => {
         if (this.h.onFail) this.h.onFail(why);
       };
       const timer = setTimeout(() => fail("tempo esgotado"), 7e3);
+      this.key = Supa.project(+url.slice("supabase:".length) || 0).key;
       try {
-        ws = new WebSocket(Supa.url(url.slice("supabase:".length)));
+        ws = new WebSocket(Supa.url(+url.slice("supabase:".length) || 0));
       } catch (e) {
         return fail("n\xE3o abriu");
       }
@@ -3320,7 +3330,7 @@ var __spreadValues = (a, b) => {
       if (this.joined[c]) return c;
       this.joined[c] = "joining";
       const ref = String(this.ref++);
-      this.raw({ topic: c, event: "phx_join", payload: { config: { broadcast: { self: false, ack: false }, presence: { key: "" }, postgres_changes: [] }, access_token: KEY }, ref, join_ref: ref });
+      this.raw({ topic: c, event: "phx_join", payload: { config: { broadcast: { self: false, ack: false }, presence: { key: "" }, postgres_changes: [] }, access_token: this.key }, ref, join_ref: ref });
       return c;
     }
     subscribe(topic) {
@@ -3344,6 +3354,7 @@ var __spreadValues = (a, b) => {
       }
     }
   }
+  Supa.count = PROJECTS.length;
   PP.Supa = Supa;
 })();
 </script>
@@ -3481,7 +3492,7 @@ var __spreadValues = (a, b) => {
     status() {
       if (!this.h.onStatus) return;
       const direct = this.relayOnly ? "sem suporte nesta TV" : this.peerFailed ? "falhou" : this.ready && this.peer && this.peer.open ? "ok" : "conectando";
-      const ok = (this.relayStatus || []).filter((x) => x === "ok").length, supa = PP.Mqtt.brokers()[0] === "supabase:" ? ` (pr\xF3prio: ${this.relayStatus[0]})` : "";
+      const ok = (this.relayStatus || []).filter((x) => x === "ok").length, supa = PP.Mqtt.brokers()[0] === "supabase:0" ? ` (S\xE3o Paulo: ${this.relayStatus[0]})` : "";
       this.h.onStatus(`Conex\xE3o direta: ${direct} \xB7 servidores de mensagens: ${ok} de ${(this.relayStatus || []).length}${supa}`);
     }
     openLocal() {
@@ -3963,7 +3974,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
       window.addEventListener("resize", () => this.resize());
     }
     resize() {
-      const dpr = PP.isTV ? 1 : Math.min(2, window.devicePixelRatio || 1);
+      const dpr = PP.isTV ? 0.75 : Math.min(2, window.devicePixelRatio || 1);
       this.W = this.cv.clientWidth || window.innerWidth;
       this.H = this.cv.clientHeight || window.innerHeight;
       this.cv.width = Math.round(this.W * dpr);
@@ -4023,10 +4034,40 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
       ctx.restore();
       if (!preview) this.hud(s);
     }
+    // Piso e paredes não mudam: ficam guardados numa imagem e só os efeitos são redesenhados.
     room(k) {
+      const ctx = this.ctx, T = this.T, th = this.theme || {};
+      const key = [k.def.id, k.w, k.h, T, this.W, this.H, this.ox, this.oy, this.dpr].join("|");
+      if (this.roomKey !== key || this.roomKitchen !== k) {
+        this.roomKey = key;
+        this.roomKitchen = k;
+        const c = this.roomCanvas || (this.roomCanvas = document.createElement("canvas"));
+        c.width = this.cv.width;
+        c.height = this.cv.height;
+        const main = this.ctx;
+        this.ctx = c.getContext("2d");
+        this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+        this.roomStatic(k, th);
+        this.ctx = main;
+      }
+      ctx.drawImage(this.roomCanvas, 0, 0, this.W, this.H);
+      const lanes = (k.def.cars || []).map((c) => c.row);
+      for (let y = 0; y < k.h; y++) for (let x = 0; x < k.w; x++) {
+        const t = k.tiles[y][x];
+        if (t.portal && t.type === "floor") this.portal(t);
+        if (lanes.includes(y) && this.sess && PP.traffic.laneWarn(this.sess, y)) {
+          ctx.fillStyle = `rgba(255,80,40,${0.2 + 0.2 * Math.sin(performance.now() / 70)})`;
+          ctx.fillRect(this.X(x), this.Y(y), T, T);
+        }
+        if (t.warn && t.type === "floor") {
+          ctx.fillStyle = `rgba(255,190,40,${0.25 + 0.25 * Math.sin(performance.now() / 90)})`;
+          ctx.fillRect(this.X(x), this.Y(y), T, T);
+        }
+      }
+    }
+    roomStatic(k, th) {
       const ctx = this.ctx, T = this.T;
       const x0 = this.X(0), y0 = this.Y(0), w = k.w * T, h = k.h * T;
-      const th = this.theme || {};
       ctx.fillStyle = th.wall || C.wall;
       rr(ctx, x0 - T * 0.3, y0 - T * 0.95, w + T * 0.6, h + T * 1.25, T * 0.25);
       ctx.fill();
@@ -4034,11 +4075,11 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
       for (let i = 0; i < k.w * 2; i++) ctx.fillRect(x0 + i * T / 2 + 2, y0 - T * 0.85, T / 2 - 4, T * 0.22);
       ctx.fillStyle = C.wallTrim;
       ctx.fillRect(x0 - T * 0.3, y0 - T * 0.5, w + T * 0.6, T * 0.08);
+      const lanes = (k.def.cars || []).map((c) => c.row);
       for (let y = 0; y < k.h; y++) for (let x = 0; x < k.w; x++) {
-        const t = k.tiles[y][x];
+        const t = k.tiles[y][x], lane = lanes.includes(y);
         ctx.fillStyle = (x + y) % 2 ? th.floorA || C.floorA : th.floorB || C.floorB;
         if (t.ice) ctx.fillStyle = (x + y) % 2 ? "#d7ecf8" : "#c6e3f3";
-        const lane = (k.def.cars || []).some((c) => c.row === y);
         if (lane) ctx.fillStyle = "#4a4f57";
         ctx.fillRect(this.X(x), this.Y(y), T + 0.5, T + 0.5);
         if (t.ice) {
@@ -4049,18 +4090,9 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
           ctx.lineTo(this.X(x) + T * 0.45, this.Y(y) + T * 0.45);
           ctx.stroke();
         }
-        if (t.portal && t.type === "floor") this.portal(t, this.s || null);
         if (lane) {
           ctx.fillStyle = "rgba(255,255,255,0.55)";
           ctx.fillRect(this.X(x) + T * 0.15, this.Y(y) + T * 0.46, T * 0.4, T * 0.08);
-          if (this.sess && PP.traffic.laneWarn(this.sess, y)) {
-            ctx.fillStyle = `rgba(255,80,40,${0.2 + 0.2 * Math.sin(performance.now() / 70)})`;
-            ctx.fillRect(this.X(x), this.Y(y), T, T);
-          }
-        }
-        if (t.warn && t.type === "floor") {
-          ctx.fillStyle = `rgba(255,190,40,${0.25 + 0.25 * Math.sin(performance.now() / 90)})`;
-          ctx.fillRect(this.X(x), this.Y(y), T, T);
         }
       }
     }
@@ -4320,12 +4352,13 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
         this.dk = document.createElement("canvas");
         this.dkx = this.dk.getContext("2d");
       }
-      const c = this.dk, x = this.dkx;
-      if (c.width !== this.cv.width || c.height !== this.cv.height) {
-        c.width = this.cv.width;
-        c.height = this.cv.height;
+      const c = this.dk, x = this.dkx, q = 0.25;
+      const cw = Math.ceil(this.W * q), ch = Math.ceil(this.H * q);
+      if (c.width !== cw || c.height !== ch) {
+        c.width = cw;
+        c.height = ch;
       }
-      x.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      x.setTransform(q, 0, 0, q, 0, 0);
       x.globalCompositeOperation = "source-over";
       x.clearRect(0, 0, this.W, this.H);
       x.fillStyle = "rgba(8,4,18,0.8)";
@@ -4979,7 +5012,19 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
         ctx.fillText(txt, W / 2, H / 2);
       }
     }
+    fps() {
+      const now = performance.now();
+      this.frames = (this.frames || []).filter((t) => now - t < 1e3);
+      this.frames.push(now);
+      if (!(PP.isTV || PP.app.showFps)) return;
+      const ctx = this.ctx;
+      ctx.font = `700 11px ${FB}`;
+      ctx.textAlign = "right";
+      ctx.fillStyle = "rgba(200,215,230,0.7)";
+      ctx.fillText(this.frames.length + " qps", this.W - 8, this.H - 4);
+    }
     hud(s) {
+      this.fps();
       if (s.teams) return this.hudVersus(s);
       const ctx = this.ctx, W = this.W, H = this.H;
       const pad = 14;
@@ -5089,9 +5134,36 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
       const urgent = frac < 0.25;
       const shake = urgent ? Math.sin(s.elapsed * 30) * 1.5 : 0;
       const born = Math.min(1, (s.elapsed - o.born) / 0.25);
+      this.cards = this.cards || /* @__PURE__ */ new Map();
+      const key = o.id + "|" + Math.round(w) + "|" + Math.round(h) + "|" + (i === 0) + "|" + this.dpr;
+      let img = this.cards.get(key);
+      if (!img) {
+        img = document.createElement("canvas");
+        img.width = Math.ceil((w + 4) * this.dpr);
+        img.height = Math.ceil((h + 6) * this.dpr);
+        const main = this.ctx;
+        this.ctx = img.getContext("2d");
+        this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+        this.orderCardStatic(o, w, h, i);
+        this.ctx = main;
+        if (this.cards.size > 40) this.cards.clear();
+        this.cards.set(key, img);
+      }
       ctx.save();
       ctx.translate(x + shake, y - (1 - born) * 40);
       ctx.globalAlpha = born;
+      ctx.drawImage(img, 0, 0, img.width / this.dpr, img.height / this.dpr);
+      const col = frac > 0.5 ? "#3dbf8f" : frac > 0.25 ? "#f2a531" : "#e24b3b";
+      ctx.fillStyle = "#e5dccb";
+      rr(ctx, 8, h - 16, w - 16, 9, 4.5);
+      ctx.fill();
+      ctx.fillStyle = col;
+      rr(ctx, 8, h - 16, Math.max(9, (w - 16) * frac), 9, 4.5);
+      ctx.fill();
+      ctx.restore();
+    }
+    orderCardStatic(o, w, h, i) {
+      const ctx = this.ctx;
       ctx.fillStyle = "rgba(0,0,0,0.25)";
       rr(ctx, 2, 4, w, h, 12);
       ctx.fill();
@@ -5136,14 +5208,6 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
         cxp += gap * 0.4;
       }
       this.T = T0;
-      const col = frac > 0.5 ? "#3dbf8f" : frac > 0.25 ? "#f2a531" : "#e24b3b";
-      ctx.fillStyle = "#e5dccb";
-      rr(ctx, 8, h - 16, w - 16, 9, 4.5);
-      ctx.fill();
-      ctx.fillStyle = col;
-      rr(ctx, 8, h - 16, Math.max(9, (w - 16) * frac), 9, 4.5);
-      ctx.fill();
-      ctx.restore();
     }
   }
   PP.Renderer = Renderer;
@@ -5553,6 +5617,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
   PP.isTV = /SMART-TV|SmartTV|Tizen|Web0S|WebOS|NetCast|BRAVIA|HbbTV|AFT|CrKey|GoogleTV|Android TV|\bTV\b/i.test(navigator.userAgent);
   const app = PP.app = {
     test: params.has("test"),
+    showFps: params.has("fps"),
     input: new PP.Input(),
     audio: new PP.Audio(),
     levelIndex: 0,
@@ -5630,11 +5695,13 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
       acc += Math.min(0.1, (now - last) / 1e3);
       last = now;
       let n = 0;
-      while (acc >= STEP && n < 6) {
+      const maxSteps = PP.isTV ? 3 : 6;
+      while (acc >= STEP && n < maxSteps) {
         app.step(STEP);
         acc -= STEP;
         n++;
       }
+      if (acc > STEP * 3) acc = 0;
       const s = app.session, idle = !s || app.preview || s.paused || s.state === "ended";
       if (!idle || now - lastDraw > 500) {
         app.render();

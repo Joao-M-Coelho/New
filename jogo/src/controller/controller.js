@@ -3,7 +3,7 @@
   const PP = window.PP;
   const $ = (id) => document.getElementById(id);
   const state = { mx: 0, my: 0, use: false, pick: 0, dash: 0 };
-  let rtt = null;
+  let rtt = null, players = 1;
   let client = null, connected = false, screen = 'lobby', canNext = false, dirty = true, lastSent = 0, retry = 0, code = '';
 
   // Identidade estável: ao reconectar, o celular volta para a mesma vaga.
@@ -44,7 +44,7 @@
       connected = false; if (client) client.close();
       showMsg(m.kicked ? 'Você saiu da sala' : 'Sala cheia', m.inGame ? 'A partida já começou. Entre quando voltarem para a sala.' : 'Já há 4 jogadores conectados.', [['Tentar de novo', () => connect(code)]]);
     } else if (m.t === 'state') {
-      screen = m.screen; canNext = m.canNext; renderScreen(m);
+      screen = m.screen; canNext = m.canNext; players = m.players || 1; renderScreen(m);
     } else if (m.t === 'buzz') buzz(m.p);
     else if (m.t === 'ctx') {
       $('l-pick').textContent = m.pick; $('l-use').textContent = m.use;
@@ -139,7 +139,7 @@
     if (!connected || !client) return;
     const now = performance.now();
     if (!force && !dirty && now - lastSent < 250) return; // pulso para a TV saber que o celular continua ali
-    if (!force && dirty && now - lastSent < (client.mq ? 80 : 33)) return; // pelo servidor público: até 15/s
+    if (!force && dirty && now - lastSent < (client.mq ? (players <= 2 ? 50 : 80) : 33)) return; // pelo servidor público: até 15/s
     client.send({ t: 'in', ...state });
     lastSent = now; dirty = false;
   }

@@ -30,7 +30,7 @@ const assert = (c, m) => { if (!c) throw new Error(m); };
   const browser = await chromium.launch();
   const errors = []; let ok = 0, total = 0;
   const scenarios = [
-    ['Supabase (MQTT fora do ar)', `?supabase=${encodeURIComponent('http://127.0.0.1:' + supa.address().port)}&mqtt=${encodeURIComponent('ws://127.0.0.1:1')}`, /servidores de mensagens: 1 de 2 \(próprio: ok\)/],
+    ['Supabase (MQTT fora do ar)', `?supabase=${encodeURIComponent('http://127.0.0.1:' + supa.address().port)}&mqtt=${encodeURIComponent('ws://127.0.0.1:1')}`, /servidores de mensagens: 2 de 3 \(São Paulo: ok\)/],
     ['MQTT (1º servidor fora do ar)', `?nosupa=1&mqtt=${encodeURIComponent('ws://127.0.0.1:1,ws://127.0.0.1:' + mq.address().port)}`, /servidores de mensagens: 1 de 2/],
   ];
   for (const [label, q, statusRe] of scenarios) {
