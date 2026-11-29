@@ -23,6 +23,9 @@
       $('btn-menu').addEventListener('click', () => this.menu());
       $('btn-next').addEventListener('click', () => { this.app.levelIndex++; this.start(); });
       $('btn-tv').addEventListener('click', () => { PP.remote.open(); this.menu(); });
+      $('btn-versus').addEventListener('click', () => { if (this.players < 2) this.setPlayers(2); this.app.mode = 'versus'; this.start(); });
+      $('btn-arena').addEventListener('click', () => { this.app.arenaIndex = (this.app.arenaIndex + 1) % PP.data.arenas.length; this.updateArena(); });
+      this.updateArena();
       $('btn-tv-exit').addEventListener('click', () => { PP.remote.close(); this.menu(); });
       $('btn-tv-start').addEventListener('click', () => this.startTV());
       $('btn-tv-level').addEventListener('click', () => this.cycleLevel());
@@ -105,7 +108,9 @@
       $('level-record').textContent = rec.best ? `Recorde: ${rec.best} pts · ${'★'.repeat(rec.stars)}${'☆'.repeat(3 - rec.stars)}` : 'Sem recorde ainda';
       $('level-goals').textContent = `Metas (${this.players} ${this.players > 1 ? 'jogadores' : 'jogador'}): ★ ${th[0]}  ·  ★★ ${th[1]}  ·  ★★★ ${th[2]}`;
     },
+    updateArena() { $('btn-arena').textContent = 'Arena: ' + PP.data.arenas[this.app.arenaIndex].name; },
     menu() {
+      this.app.mode = 'campaign';
       this.app.toMenu();
       if (PP.remote.active) { this.show('tv'); this.renderTV(); PP.remote.changed(); setTimeout(() => $('btn-tv-start').focus(), 0); return; }
       this.show('menu');
@@ -196,8 +201,29 @@
       document.activeElement && document.activeElement.blur();
       this.app.start(this.app.levelIndex, this.players);
     },
+    showVersus(r) {
+      setTimeout(() => {
+        const [a, b] = r.versus;
+        $('res-level').textContent = 'Versus · ' + r.level.name;
+        $('res-title').textContent = a.score === b.score ? 'Empate!' : a.score > b.score ? 'Time Vermelho venceu!' : 'Time Azul venceu!';
+        $('res-score').textContent = `${a.score} × ${b.score}`;
+        $('res-record').textContent = 'Vermelho: P1 e P3 · Azul: P2 e P4';
+        $('res-record').classList.remove('new');
+        $('res-delivered').textContent = `${a.delivered} × ${b.delivered}`;
+        $('res-failed').textContent = `${a.failed} × ${b.failed}`;
+        $('res-tips').textContent = '—'; $('res-combo').textContent = '—'; $('res-burnt').textContent = r.stats.burnt; $('res-fires').textContent = r.stats.fires || 0;
+        $('res-stars').hidden = true; $('res-secret').hidden = true; $('btn-next').hidden = true;
+        $('btn-menu').textContent = 'Menu';
+        this.app.audio.play('combo');
+        this.show('results');
+        this.resultsReady = true; $('btn-again').disabled = $('btn-menu').disabled = false; $('btn-again').focus();
+        PP.remote.changed();
+      }, this.app.test ? 0 : 1400);
+    },
     showPause(on) { this.show(on ? 'pause' : null); if (on) $('btn-resume').focus(); $('btn-quit').textContent = PP.remote.active ? 'Voltar à sala' : 'Voltar ao menu'; },
     showResults(r) {
+      if (r.versus) return this.showVersus(r);
+      $('res-stars').hidden = false;
       setTimeout(() => {
         const before = PP.data.levels.map((_, i) => this.unlocked(i));
         const save = PP.save.submit(r.level.id, r.players, r.score, r.stars, { combo: r.stats.maxCombo, delivered: r.stats.delivered });

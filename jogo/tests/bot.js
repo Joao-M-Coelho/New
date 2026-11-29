@@ -14,6 +14,9 @@
       this.plan = []; this.out = this.blank(); this.opts = opts; this.role = opts.role || 'all';
       session.__jobs = session.__jobs || {};
     }
+    // Versus: cada robô usa os pedidos e a metade da arena do seu time.
+    mine(t) { const s = this.s; return !s.teams || (t.x < s.kitchen.w / 2) === (this.p.team === 0); }
+    orders() { return this.s.teams ? this.s.teams[this.p.team].orders : this.s.orders; }
     blank() { return { mx: 0, my: 0, pick: false, use: false, dash: false }; }
     // ---------- navegação ----------
     neighbors(x, y) {
@@ -102,7 +105,8 @@
     // ---------- trabalhos por pedido ----------
     jobs() {
       const s = this.s, J = s.__jobs, live = new Set();
-      const list = s.orders.list.map((o) => { live.add(String(o.id)); return (J[o.id] = J[o.id] || { id: String(o.id), recipe: o.recipe, pending: {} }); });
+      for (const o of (s.teams ? s.teams.flatMap((t) => t.orders.list) : s.orders.list)) live.add(String(o.id));
+      const list = this.orders().list.map((o) => (J[o.id] = J[o.id] || { id: String(o.id), recipe: o.recipe, pending: {} }));
       for (const id of Object.keys(J)) if (!live.has(id)) { // pedido entregue ou perdido: solta o que era dele
         for (const t of s.kitchen.all()) { if (t.job === id) { t.job = null; t.target = null; } if (t.stage === id) t.stage = null; }
         delete J[id];
@@ -121,14 +125,15 @@
       return Object.entries(need).filter(([, n]) => n > 0).map(([p]) => p);
     }
     freeCounter(job) {
-      const k = this.s.kitchen, pass = k.of('pass')[0];
-      const opts = k.of('counter').filter((t) => !t.item && !t.fire && !t.stage && !t.dyn && this.reach(t) < Infinity);
+      const k = this.s.kitchen, pass = this.near(k.of('pass').filter((t) => this.mine(t))) || k.of('pass')[0];
+      const opts = k.of('counter').filter((t) => this.mine(t) && !t.item && !t.fire && !t.stage && !t.dyn && this.reach(t) < Infinity);
       opts.sort((a, b) => (Math.abs(a.x - pass.x) + Math.abs(a.y - pass.y)) - (Math.abs(b.x - pass.x) + Math.abs(b.y - pass.y)));
       return opts[0];
     }
     think() {
       const s = this.s, k = s.kitchen, p = this.p, I = PP.items;
-      const rack = k.of('rack')[0], ret = k.of('return')[0], sink = k.of('sink')[0], pass = k.of('pass')[0], trash = k.of('trash')[0];
+      const one = (type) => this.near(k.of(type).filter((t) => this.mine(t))) || k.of(type)[0];
+      const rack = one('rack'), ret = one('return'), sink = one('sink'), pass = one('pass'), trash = one('trash');
       const can = (r) => this.role === 'all' || this.role === r;
       const free = (t) => (!t.claim || t.claim === this) && !t.fire;
       const all = k.all(), fires = all.filter((t) => t.fire);
@@ -142,7 +147,7 @@
         }
         if (h.kind === 'plate') {
           const rid = h.food && PP.recipes.match(h.food);
-          if (rid && s.orders.list.some((o) => o.recipe === rid)) return this.act(pass);
+          if (rid && this.orders().list.some((o) => o.recipe === rid)) return this.act(pass);
           const job = jobs.find((j) => j.id === h.__job);
           if (job) { const spot = this.freeCounter(job); if (spot) { spot.stage = job.id; return this.act(spot); } }
           if (h.food) return this.act(trash);
@@ -211,7 +216,7 @@
     }
     prepFor(job) {
       const s = this.s, k = s.kitchen, I = PP.items, p = this.p;
-      const rack = k.of('rack')[0];
+      const rack = this.near(k.of('rack').filter((t) => this.mine(t))) || k.of('rack')[0];
       const free = (t) => (!t.claim || t.claim === this) && !t.fire;
       // primeiro completa recipientes já reservados para este pedido
       const mine = k.all().filter((t) => t.job === job.id && t.target && t.item && t.item.kind === 'container' && !t.item.burnt && t.item.contents.length + (t.pendingList || []).length < t.target.split(':')[1].split('+').length);
@@ -225,7 +230,7 @@
           let ct = mine.find((t) => t.target === part) || null;
           if (!ct && k.all().some((t) => t.job === job.id && t.target === part)) continue;
           if (!ct) {
-            ct = k.all().filter((t) => !t.job && t.item && t.item.kind === 'container' && t.item.ctype === CTYPE[pre] && !t.item.burnt && fits(t.item) && free(t) && this.reach(t) < Infinity)
+            ct = k.all().filter((t) => this.mine(t) && !t.job && t.item && t.item.kind === 'container' && t.item.ctype === CTYPE[pre] && !t.item.burnt && fits(t.item) && free(t) && this.reach(t) < Infinity)
               .sort((a, b) => b.item.contents.length - a.item.contents.length)[0];
             if (!ct) continue;
             ct.job = job.id; ct.target = part;
@@ -250,7 +255,7 @@
         let pt = this.plateOf(job);
         if (!pt) {
           // adota prato órfão compatível
-          const orphan = k.all().find((t) => !t.stage && t.type === 'counter' && t.item && t.item.kind === 'plate' && t.item.food && PP.recipes.list(job.recipe).length >= t.item.food.parts.length && t.item.food.parts.every((x) => PP.recipes.list(job.recipe).includes(x)));
+          const orphan = k.all().find((t) => this.mine(t) && !t.stage && t.type === 'counter' && t.item && t.item.kind === 'plate' && t.item.food && PP.recipes.list(job.recipe).length >= t.item.food.parts.length && t.item.food.parts.every((x) => PP.recipes.list(job.recipe).includes(x)));
           if (orphan) { orphan.stage = job.id; pt = orphan; }
           else {
             if (!rack.clean || s.players.some((q) => q.held && q.held.kind === 'plate' && q.held.__job === job.id)) continue;
@@ -273,16 +278,16 @@
         return belt || dest;
       };
       // ingrediente solto num balcão/esteira serve antes de ir à caixa
-      const loose = k.all().filter((t) => (t.type === 'counter' || t.type === 'belt') && !t.stage && !t.claim && t.item && t.item.kind === 'ingredient' && t.item.type === type && (t.item.state === state || (state === 'chopped' && t.item.state === 'whole')) && this.reach(t) < Infinity)
+      const loose = k.all().filter((t) => this.mine(t) && (t.type === 'counter' || t.type === 'belt') && !t.stage && !t.claim && t.item && t.item.kind === 'ingredient' && t.item.type === type && (t.item.state === state || (state === 'chopped' && t.item.state === 'whole')) && this.reach(t) < Infinity)
         .sort((a, b) => this.reach(a) - this.reach(b))[0];
-      const crate = this.near(k.of('crate').filter((c) => c.ingredient === type && !c.fire));
+      const crate = this.near(k.of('crate').filter((c) => c.ingredient === type && !c.fire && this.mine(c)));
       if (loose && (!crate || this.reach(loose) <= this.reach(crate) + 2)) {
         if (onStart) onStart();
         loose.claim = this;
         const fin = { wait: 0, then: () => { if (onDone) onDone(); } };
         const take = [...this.act(loose), { wait: 0, then: () => { loose.claim = null; } }];
         if (loose.item.state === state) { this.dest = dest; return [...take, ...this.act(beltTo()), fin]; }
-        const board = this.near(k.of('board').filter((b) => !b.item && (!b.claim || b.claim === this) && !b.fire));
+        const board = this.near(k.of('board').filter((b) => this.mine(b) && !b.item && (!b.claim || b.claim === this) && !b.fire));
         if (board) { board.claim = this; this.dest = dest; return [...take, ...this.act(board), { useUntil: () => board.item && board.item.state === 'chopped' }, { pick: true, then: () => { board.claim = null; } }, ...this.act(beltTo()), fin]; }
         loose.claim = null; if (onDone) onDone(); return null;
       }

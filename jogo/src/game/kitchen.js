@@ -56,7 +56,7 @@
         pair[0].pair = pair[1]; pair[1].pair = pair[0];
       }
       const racks = this.of('rack');
-      if (racks.length) racks[0].clean = def.plates;
+      if (racks.length) { if (def.versus) racks.forEach((r) => (r.clean = def.plates)); else racks[0].clean = def.plates; }
       for (const s of this.of('sink')) s.rack = this.nearest(s, racks);
     }
     of(type) { return this.byType[type] || []; }

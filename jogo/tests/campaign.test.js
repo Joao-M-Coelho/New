@@ -144,6 +144,22 @@ const assert = (c, m) => { if (!c) throw new Error(m); };
     }
     assert(!bad.length, bad.join(' | '));
   });
+  await test('versus: arenas equilibradas (1x1 com robôs) e placar final com vencedor', async () => {
+    for (let ai = 0; ai < 2; ai++) {
+      const r = await ev((ai) => {
+        PP.app.mode = 'versus'; PP.app.arenaIndex = ai; PP.app.start(0, 2, 2);
+        const s = PP.app.session, bots = s.players.map((_, i) => new TestBot(s, i, {})); s.input = { forPlayer: (i) => bots[i].out };
+        for (let f = 0; f < 60 * 190 && s.state !== 'ended'; f++) { bots.forEach((b) => b.tick()); s.update(1 / 60); }
+        PP.app.mode = 'campaign';
+        return { a: s.teams[0].score, b: s.teams[1].score, da: s.teams[0].stats.delivered, db: s.teams[1].stats.delivered, plates: s.countPlates(), ended: s.state };
+      }, ai);
+      assert(r.ended === 'ended' && r.da >= 5 && r.db >= 5 && r.plates === 6, JSON.stringify(r));
+      assert(Math.abs(r.a - r.b) <= Math.max(r.a, r.b) * 0.25, 'desequilibrado ' + JSON.stringify(r));
+    }
+    await page.waitForTimeout(50);
+    const title = await ev(() => document.getElementById('res-title').textContent);
+    assert(/venceu|Empate/.test(title), 'título ' + title);
+  });
   await test('sem erros de JavaScript', async () => { assert(!errors.length, errors.join(' | ')); });
   await browser.close(); srv.close();
   const fail = results.filter((r) => !r).length;

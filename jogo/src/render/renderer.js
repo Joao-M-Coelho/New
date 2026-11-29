@@ -578,7 +578,7 @@
       if (s.players.length > 1) {
         ctx.font = `800 ${Math.round(T * 0.2)}px ${FD}`; ctx.textAlign = 'center';
         const ty = hdy - T * 0.48;
-        ctx.fillStyle = L.body; rr(ctx, cx - T * 0.17, ty - T * 0.17, T * 0.34, T * 0.22, T * 0.08); ctx.fill();
+        ctx.fillStyle = p.team !== undefined ? ['#e24b3b', '#3b7fc4'][p.team] : L.body; rr(ctx, cx - T * 0.17, ty - T * 0.17, T * 0.34, T * 0.22, T * 0.08); ctx.fill();
         ctx.fillStyle = '#fff'; ctx.fillText('P' + (p.index + 1), cx, ty);
       }
     }
@@ -607,7 +607,30 @@
     }
 
     // ---- HUD ----
+    // Versus: pedidos de cada time na sua metade, placar dos dois, tempo no centro.
+    hudVersus(s) {
+      const ctx = this.ctx, W = this.W, H = this.H, pad = 14, TEAM = ['#e24b3b', '#3b7fc4'], NAME = ['Vermelho', 'Azul'];
+      const half = (W - 160) / 2, max = s.def.orders.max;
+      const cw = Math.max(80, Math.min(150, (half - pad - (max - 1) * 8) / max)), ch = Math.min(this.hudTop - 22, 96);
+      s.teams.forEach((tm, ti) => {
+        tm.orders.list.forEach((o, i) => this.orderCard(o, ti === 0 ? pad + i * (cw + 8) : W - pad - cw - i * (cw + 8), 10, cw, ch, s, i));
+        const bx = ti === 0 ? pad : W - pad - 210;
+        ctx.fillStyle = TEAM[ti]; rr(ctx, bx, H - 50, 210, 40, 12); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.font = `800 22px ${FD}`; ctx.textAlign = 'left'; ctx.fillText(String(tm.score), bx + 14, H - 21);
+        ctx.font = `700 12px ${FB}`; ctx.fillText(`Time ${NAME[ti]} · ${tm.stats.delivered} entregues`, bx + 70, H - 25);
+      });
+      const tl = Math.max(0, s.timeLeft), mm = Math.floor(Math.ceil(tl) / 60), ss = Math.ceil(tl) % 60;
+      ctx.fillStyle = tl <= 30 && Math.floor(s.elapsed * 2) % 2 ? '#b8382c' : '#14202b'; rr(ctx, W / 2 - 60, 10, 120, 58, 14); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.font = `800 30px ${FD}`; ctx.textAlign = 'center'; ctx.fillText(mm + ':' + String(ss).padStart(2, '0'), W / 2, 50);
+      s.banners.forEach((b, i) => { ctx.globalAlpha = Math.min(1, b.life / 0.4); ctx.font = `800 22px ${FD}`; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(20,24,30,0.9)'; ctx.strokeText(b.text, W / 2, this.hudTop + 22 + i * 28); ctx.fillStyle = b.color; ctx.fillText(b.text, W / 2, this.hudTop + 22 + i * 28); });
+      ctx.globalAlpha = 1;
+      if (s.state === 'countdown' || s.state === 'ended') {
+        const txt = s.state === 'ended' ? 'Tempo!' : Math.ceil(s.countdown) >= 3 ? 'Preparar...' : String(Math.ceil(s.countdown));
+        ctx.font = `800 ${Math.round(Math.min(W, H) * 0.12)}px ${FD}`; ctx.lineWidth = 10; ctx.strokeStyle = 'rgba(20,24,30,0.9)'; ctx.strokeText(txt, W / 2, H / 2); ctx.fillStyle = '#fff'; ctx.fillText(txt, W / 2, H / 2);
+      }
+    }
     hud(s) {
+      if (s.teams) return this.hudVersus(s);
       const ctx = this.ctx, W = this.W, H = this.H;
       const pad = 14;
       // Pedidos

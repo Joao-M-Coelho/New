@@ -9,6 +9,16 @@
       this.kitchen = new PP.Kitchen(def);
       this.players = def.spawns.slice(0, players).map((sp, i) => new PP.Player(i, sp[0], sp[1], PP.data.characters[i]));
       this.orders = new PP.Orders(this, def, players);
+      // Versus: dois times (P1+P3 contra P2+P4), cada um com seus pedidos (mesma sequência) e pontos.
+      if (def.versus) {
+        const perTeam = Math.max(1, Math.ceil(players / 2));
+        this.teams = [0, 1].map((i) => {
+          const team = { id: i, score: 0, stats: { delivered: 0, failed: 0, tips: 0, maxCombo: 0 } };
+          team.orders = new PP.Orders(this, def, perTeam, team, PP.util.rng(seed + 99));
+          return team;
+        });
+        this.players.forEach((p) => { p.team = p.index % 2; });
+      }
       this.timeLeft = def.duration; this.elapsed = 0;
       this.state = 'countdown'; this.countdown = 2.6; this.lastCount = 4;
       this.paused = false; this.score = 0; this.shake = 0;
@@ -48,7 +58,9 @@
       p.x = o.x + 0.5; p.y = o.y + 0.5; p.portalLock = o;
       this.puff(p.x, p.y, '#b9a6ff', 8); this.sfx('portal');
     }
-    queueReturn() { this.returns.push(this.def.plateReturnDelay); }
+    // Pedidos da janela usada: no versus, cada lado tem a sua.
+    ordersFor(tile) { return this.teams ? this.teams[tile.x < this.kitchen.w / 2 ? 0 : 1].orders : this.orders; }
+    queueReturn(pass) { this.returns.push({ t: this.def.plateReturnDelay, pass }); }
 
     // ---- laço principal ----
     update(dt) {
@@ -61,7 +73,7 @@
         this.countdown -= dt;
         const c = Math.ceil(this.countdown);
         if (c < this.lastCount && c > 0) { this.lastCount = c; this.sfx('count'); }
-        if (this.countdown <= 0) { this.state = 'playing'; this.orders.start(); this.sfx('go'); this.banner('Já!', '#5fe0a8'); }
+        if (this.countdown <= 0) { this.state = 'playing'; if (this.teams) this.teams.forEach((t) => t.orders.start()); else this.orders.start(); this.sfx('go'); this.banner('Já!', '#5fe0a8'); }
         for (const p of this.players) p.update(dt, { mx: 0, my: 0 }, this);
         return;
       }
@@ -84,7 +96,7 @@
       PP.dynamic.update(this, dt);
       PP.traffic.update(this, dt);
       PP.stations.update(this, dt);
-      this.orders.update(dt);
+      if (this.teams) this.teams.forEach((t) => t.orders.update(dt)); else this.orders.update(dt);
       if (this.timeLeft <= 0) this.end();
     }
     updateFx(dt) {
@@ -106,6 +118,7 @@
       const th = this.def.stars[n] || this.def.stars[1];
       const stars = th.filter((v) => this.score >= v).length;
       this.result = { score: this.score, stars, thresholds: th, players: n, stats: { ...this.stats }, level: this.def };
+      if (this.teams) { this.result.versus = this.teams.map((t) => ({ score: t.score, delivered: t.stats.delivered, failed: t.stats.failed })); this.result.stars = 0; }
       this.sfx('end');
       this.onEnd(this.result);
     }

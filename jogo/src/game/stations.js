@@ -65,11 +65,12 @@
         }
       }
       // Pratos entregues voltam sujos depois de alguns segundos.
-      const ret = s.kitchen.of('return')[0];
       for (let i = s.returns.length - 1; i >= 0; i--) {
-        s.returns[i] -= dt;
-        if (s.returns[i] <= 0) {
+        const r = s.returns[i];
+        r.t -= dt;
+        if (r.t <= 0) {
           s.returns.splice(i, 1);
+          const ret = r.pass ? s.kitchen.nearest(r.pass, s.kitchen.of('return')) : s.kitchen.of('return')[0];
           if (ret) { ret.dirty++; s.sfx('return'); } else { const rack = s.kitchen.of('rack')[0]; if (rack) rack.clean++; }
         }
       }

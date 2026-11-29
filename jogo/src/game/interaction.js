@@ -48,8 +48,8 @@
           if (h.kind !== 'plate') return s.denyTile(t, 'Sirva num prato');
           if (!h.food) return s.denyTile(t, 'Prato vazio');
           {
-            const res = s.orders.deliver(h.food, t);
-            if (res.ok) { p.held = null; s.queueReturn(); }
+            const res = s.ordersFor(t).deliver(h.food, t);
+            if (res.ok) { p.held = null; s.queueReturn(t); }
             else s.denyTile(t, res.reason);
           }
           return;

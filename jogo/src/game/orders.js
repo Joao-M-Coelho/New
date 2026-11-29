@@ -3,15 +3,16 @@
   const PP = (window.PP = window.PP || {});
   let nextId = 1;
   class Orders {
-    constructor(session, def, players) {
-      this.s = session; this.cfg = def.orders; this.recipes = def.recipes;
+    // ledger: quem recebe pontos e estatísticas (a sessão, ou um time no versus).
+    constructor(session, def, players, ledger, rng) {
+      this.s = session; this.L = ledger || session; this.rng = rng || session.rng; this.cfg = def.orders; this.recipes = def.recipes;
       this.interval = this.cfg.interval[players] || this.cfg.interval[1];
       this.list = []; this.timer = this.interval; this.combo = 0;
     }
     start() { for (let i = 0; i < this.cfg.initial; i++) this.spawn(); }
     spawn() {
       if (this.list.length >= this.cfg.max) return;
-      const r = this.recipes[Math.floor(this.s.rng() * this.recipes.length)];
+      const r = this.recipes[Math.floor(this.rng() * this.recipes.length)];
       this.list.push({ id: nextId++, recipe: r, total: this.cfg.expire, left: this.cfg.expire, flash: 0, born: this.s.elapsed });
       this.s.sfx('order');
     }
@@ -21,8 +22,8 @@
         if (this.list[i].left > 0) continue;
         this.list.splice(i, 1);
         const pen = PP.data.scoring.expirePenalty;
-        this.s.score = Math.max(0, this.s.score - pen);
-        this.combo = 0; this.s.stats.failed++;
+        this.L.score = Math.max(0, this.L.score - pen);
+        this.combo = 0; this.L.stats.failed++;
         this.s.sfx('fail');
         this.s.banner('Pedido perdido  −' + pen, '#ff6b4a');
         this.s.shake = 0.3;
@@ -43,8 +44,8 @@
       const frac = Math.max(0, o.left / o.total);
       const tip = Math.max(1, Math.round(S.maxTip * frac)) * this.combo;
       const base = PP.data.recipes[rid].points;
-      this.s.score += base + tip;
-      const st = this.s.stats;
+      this.L.score += base + tip;
+      const st = this.L.stats;
       st.delivered++; st.tips += tip; st.maxCombo = Math.max(st.maxCombo, this.combo);
       this.s.sfx('deliver');
       if (this.combo >= 2) this.s.sfx('combo');

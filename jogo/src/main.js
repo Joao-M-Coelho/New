@@ -7,6 +7,7 @@
     input: new PP.Input(),
     audio: new PP.Audio(),
     levelIndex: 0,
+    mode: 'campaign', arenaIndex: 0,
     session: null,
     preview: true,
   });
@@ -14,7 +15,7 @@
   app.renderer = new PP.Renderer(document.getElementById('game'));
 
   app.makeSession = (levelIndex, players, seed) => new PP.Session({
-    def: PP.data.levels[levelIndex], players, input: app.input, audio: app.audio,
+    def: app.mode === 'versus' ? PP.data.arenas[app.arenaIndex] : PP.data.levels[levelIndex], players, input: app.input, audio: app.audio,
     seed: seed != null ? seed : (Date.now() & 0xffffff),
     onEnd: (r) => { app.input.capture = false; PP.UI.showResults(r); },
   });
