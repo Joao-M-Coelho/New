@@ -3231,11 +3231,120 @@ var __spreadValues = (a, b) => {
   }
   Mqtt.brokers = () => {
     const q = new URLSearchParams(location.search).get("mqtt");
-    return q ? q.split(",") : BROKERS;
+    const list = q ? q.split(",") : BROKERS.slice();
+    return new URLSearchParams(location.search).get("nosupa") ? list : ["supabase:"].concat(list);
   };
   Mqtt.label = (url) => (url.match(/\/\/([^.:/]+(?:\.[^.:/]+)?)/) || [])[1] || url;
+  Mqtt.create = (url, h) => url.indexOf("supabase:") === 0 && PP.Supa ? new PP.Supa(h) : new Mqtt(h);
   PP.Mqtt = Mqtt;
   PP.hasWebRTC = () => typeof window.RTCPeerConnection !== "undefined" || typeof window.webkitRTCPeerConnection !== "undefined";
+})();
+</script>
+<script>/* src/net/supa.js */
+(function() {
+  const PP = window.PP = window.PP || {};
+  const PROJECT = "https://rgmqiqehqkkcekfehbxd.supabase.co";
+  const KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJnbXFpcWVocWtrY2VrZmVoYnhkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5ODM1NjIsImV4cCI6MjExMDU1OTU2Mn0.NEhkF1p4Fn_YZLXVGUfg1oReqFIf5QObm_cg11GdLRk";
+  const chan = (topic) => "realtime:pp-" + topic.replace(/^panela-de-pressao-v1\//, "").replace(/[^A-Za-z0-9]+/g, "-");
+  class Supa {
+    constructor(h) {
+      this.h = h;
+      this.open = false;
+      this.ref = 1;
+      this.joined = {};
+      this.queue = {};
+      this.subs = [];
+      this.topicOf = {};
+    }
+    static url(base) {
+      const q = new URLSearchParams(location.search).get("supabase");
+      const root = q || PROJECT;
+      return root.replace(/^http/, "ws") + "/realtime/v1/websocket?apikey=" + KEY + "&vsn=1.0.0";
+    }
+    connect(url) {
+      let ws, settled = false;
+      const fail = (why) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        try {
+          ws && ws.close();
+        } catch (e) {
+        }
+        if (this.h.onFail) this.h.onFail(why);
+      };
+      const timer = setTimeout(() => fail("tempo esgotado"), 7e3);
+      try {
+        ws = new WebSocket(Supa.url(url.slice("supabase:".length)));
+      } catch (e) {
+        return fail("n\xE3o abriu");
+      }
+      this.ws = ws;
+      ws.onopen = () => {
+        settled = true;
+        clearTimeout(timer);
+        this.open = true;
+        this.beat = setInterval(() => this.raw({ topic: "phoenix", event: "heartbeat", payload: {}, ref: String(this.ref++) }), 25e3);
+        this.subs.forEach((t) => this.join(t));
+        if (this.h.onOpen) this.h.onOpen();
+      };
+      ws.onmessage = (ev) => {
+        let m;
+        try {
+          m = JSON.parse(ev.data);
+        } catch (e) {
+          return;
+        }
+        if (m.event === "phx_reply" && m.payload && m.payload.status === "ok" && this.joined[m.topic] === "joining") {
+          this.joined[m.topic] = "ok";
+          (this.queue[m.topic] || []).forEach((x) => this.raw(x));
+          this.queue[m.topic] = [];
+        } else if (m.event === "broadcast" && m.payload && this.h.onMessage) this.h.onMessage(this.topicOf[m.topic], m.payload.payload);
+      };
+      ws.onclose = () => {
+        clearInterval(this.beat);
+        if (!this.open) return fail("conex\xE3o recusada");
+        this.open = false;
+        this.joined = {};
+        if (this.h.onClose) this.h.onClose();
+      };
+      ws.onerror = () => {
+      };
+    }
+    raw(x) {
+      if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify(x));
+    }
+    join(topic) {
+      const c = chan(topic);
+      this.topicOf[c] = topic;
+      if (this.joined[c]) return c;
+      this.joined[c] = "joining";
+      const ref = String(this.ref++);
+      this.raw({ topic: c, event: "phx_join", payload: { config: { broadcast: { self: false, ack: false }, presence: { key: "" }, postgres_changes: [] }, access_token: KEY }, ref, join_ref: ref });
+      return c;
+    }
+    subscribe(topic) {
+      this.subs.push(topic);
+      if (this.open) this.join(topic);
+    }
+    // Para mandar num canal é preciso entrar nele; as mensagens esperam a confirmação.
+    publish(topic, obj) {
+      if (!this.open) return;
+      const c = this.join(topic);
+      const msg = { topic: c, event: "broadcast", payload: { type: "broadcast", event: "m", payload: obj }, ref: String(this.ref++) };
+      if (this.joined[c] === "ok") this.raw(msg);
+      else (this.queue[c] = this.queue[c] || []).push(msg);
+    }
+    close() {
+      this.open = false;
+      clearInterval(this.beat);
+      try {
+        this.ws.close();
+      } catch (e) {
+      }
+    }
+  }
+  PP.Supa = Supa;
 })();
 </script>
 <script>/* src/net/transport.js */
@@ -3253,7 +3362,7 @@ var __spreadValues = (a, b) => {
       opts.peer.path = q.get("peerPath") || "/";
       opts.peer.secure = q.get("peerSecure") !== "0";
     }
-    opts.query = ["net", "mqtt", "peerHost", "peerPort", "peerPath", "peerSecure"].filter((k) => q.has(k)).map((k) => k + "=" + encodeURIComponent(q.get(k))).join("&");
+    opts.query = ["net", "mqtt", "supabase", "nosupa", "peerHost", "peerPort", "peerPath", "peerSecure"].filter((k) => q.has(k)).map((k) => k + "=" + encodeURIComponent(q.get(k))).join("&");
     return opts;
   }
   const TOPIC = (code) => "panela-de-pressao-v1/" + code;
@@ -3327,7 +3436,7 @@ var __spreadValues = (a, b) => {
       this.mqs = [];
       this.relayStatus = PP.Mqtt.brokers().map(() => "conectando");
       PP.Mqtt.brokers().forEach((url, bi) => {
-        const mq = new PP.Mqtt({
+        const mq = PP.Mqtt.create(url, {
           onOpen: () => {
             this.relayStatus[bi] = "ok";
             this.readyOnce();
@@ -3345,6 +3454,7 @@ var __spreadValues = (a, b) => {
           onMessage: (topic, m) => {
             if (!m || !m.from) return;
             const cid = "r" + bi + ":" + m.from;
+            if (!this.seen.has(cid) && !m.bye) mq.subscribe(T + "/u/" + m.from);
             if (m.bye) {
               this.seen.delete(cid);
               this.conns.delete(cid);
@@ -3371,8 +3481,8 @@ var __spreadValues = (a, b) => {
     status() {
       if (!this.h.onStatus) return;
       const direct = this.relayOnly ? "sem suporte nesta TV" : this.peerFailed ? "falhou" : this.ready && this.peer && this.peer.open ? "ok" : "conectando";
-      const ok = (this.relayStatus || []).filter((x) => x === "ok").length;
-      this.h.onStatus(`Conex\xE3o direta: ${direct} \xB7 servidores de mensagens: ${ok} de ${(this.relayStatus || []).length}`);
+      const ok = (this.relayStatus || []).filter((x) => x === "ok").length, supa = PP.Mqtt.brokers()[0] === "supabase:" ? ` (pr\xF3prio: ${this.relayStatus[0]})` : "";
+      this.h.onStatus(`Conex\xE3o direta: ${direct} \xB7 servidores de mensagens: ${ok} de ${(this.relayStatus || []).length}${supa}`);
     }
     openLocal() {
       this.ch = new BroadcastChannel("pp-room-" + this.code);
@@ -3487,7 +3597,7 @@ var __spreadValues = (a, b) => {
         }
         this.via = "servidor " + (i + 1);
         if (this.h.onVia) this.h.onVia(`Conectando pelo servidor ${i + 1} de ${list.length}...`);
-        this.mq = new PP.Mqtt({
+        this.mq = PP.Mqtt.create(list[i], {
           onOpen: () => {
             this.isOpen = true;
             this.h.onOpen();
@@ -3513,7 +3623,7 @@ var __spreadValues = (a, b) => {
     }
     send(msg) {
       if (this.ch) return this.post({ to: "host", from: this.id, d: msg });
-      if (this.mq) return this.mq.publish(TOPIC(this.code) + "/h", { from: this.id, d: msg });
+      if (this.mq) return this.mq.publish(TOPIC(this.code) + (msg && msg.t === "hello" ? "/h" : "/u/" + this.id), { from: this.id, d: msg });
       if (this.conn && this.conn.open) {
         try {
           this.conn.send(msg);

@@ -61,8 +61,11 @@
     publish(topic, obj) { if (!this.open) return; this.raw(packet(0x30, [...str(topic), ...enc(JSON.stringify(obj))])); }
     close() { this.open = false; clearInterval(this.ping); try { this.raw(new Uint8Array([0xe0, 0])); this.ws.close(); } catch (e) { /* já fechado */ } }
   }
-  Mqtt.brokers = () => { const q = new URLSearchParams(location.search).get('mqtt'); return q ? q.split(',') : BROKERS; };
+  Mqtt.brokers = () => { const q = new URLSearchParams(location.search).get('mqtt'); const list = q ? q.split(',') : BROKERS.slice();
+    return new URLSearchParams(location.search).get('nosupa') ? list : ['supabase:'].concat(list); }; // Supabase primeiro
   Mqtt.label = (url) => (url.match(/\/\/([^.:/]+(?:\.[^.:/]+)?)/) || [])[1] || url;
+  // Escolhe o cliente pela URL: 'supabase:' usa o Realtime do Supabase; o resto, MQTT.
+  Mqtt.create = (url, h) => (url.indexOf('supabase:') === 0 && PP.Supa ? new PP.Supa(h) : new Mqtt(h));
   PP.Mqtt = Mqtt;
   PP.hasWebRTC = () => typeof window.RTCPeerConnection !== 'undefined' || typeof window.webkitRTCPeerConnection !== 'undefined';
 })();

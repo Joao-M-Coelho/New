@@ -139,7 +139,7 @@
     if (!connected || !client) return;
     const now = performance.now();
     if (!force && !dirty && now - lastSent < 250) return; // pulso para a TV saber que o celular continua ali
-    if (!force && dirty && now - lastSent < (client.mq ? 66 : 33)) return; // pelo servidor público: até 15/s
+    if (!force && dirty && now - lastSent < (client.mq ? 80 : 33)) return; // pelo servidor público: até 15/s
     client.send({ t: 'in', ...state });
     lastSent = now; dirty = false;
   }

@@ -34,6 +34,10 @@ menus de pausa e resultado. Se um celular cair no meio da partida, o jogo pausa
 e o celular volta para a mesma vaga ao reconectar.
 
 A conexão é WebRTC direta entre celular e TV (biblioteca PeerJS, em `vendor/`).
+Navegadores de TV sem WebRTC (Samsung, LG) usam uma via de reserva: canais de broadcast
+do Supabase Realtime (projeto próprio, chave pública em `src/net/supa.js`) e, se ele
+falhar, servidores MQTT públicos. A TV escuta todas as vias; o celular tenta a direta e
+cai na reserva sozinho. A sala mostra o estado de cada via.
 O servidor público gratuito do PeerJS só apresenta os aparelhos; depois o tráfego
 vai direto pela Wi-Fi. TV e celulares devem estar na mesma rede. O jogo precisa
 estar hospedado num endereço HTTPS (a pasta `dist/` gerada pelo build).

@@ -10,6 +10,16 @@ const assert = (c, m) => { if (!c) throw new Error(m); };
   const mq = http.createServer(); const wss = new WebSocketServer({ server: mq });
   wss.on('connection', (ws) => aedes.handle(createWebSocketStream(ws)));
   await new Promise((r) => mq.listen(0, '127.0.0.1', r));
+  // Servidor que imita o Supabase Realtime: entrar em canal e repassar broadcast aos outros.
+  const supa = http.createServer(); const sws = new WebSocketServer({ server: supa });
+  const members = new Map();
+  sws.on('connection', (ws) => ws.on('message', (raw) => {
+    const m = JSON.parse(raw);
+    if (m.event === 'phx_join') { if (!members.has(m.topic)) members.set(m.topic, new Set()); members.get(m.topic).add(ws); ws.send(JSON.stringify({ topic: m.topic, event: 'phx_reply', payload: { status: 'ok', response: {} }, ref: m.ref })); }
+    else if (m.event === 'heartbeat') ws.send(JSON.stringify({ topic: 'phoenix', event: 'phx_reply', payload: { status: 'ok' }, ref: m.ref }));
+    else if (m.event === 'broadcast') for (const o of members.get(m.topic) || []) if (o !== ws && o.readyState === 1) o.send(JSON.stringify({ topic: m.topic, event: 'broadcast', payload: m.payload }));
+  }));
+  await new Promise((r) => supa.listen(0, '127.0.0.1', r));
   const web = http.createServer((req, rsp) => {
     const f = path.join(ROOT, decodeURIComponent(req.url.split('?')[0]));
     if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { rsp.writeHead(404); return rsp.end(); }
@@ -17,9 +27,14 @@ const assert = (c, m) => { if (!c) throw new Error(m); };
   }).listen(0);
   await new Promise((r) => web.once('listening', r));
   // primeiro servidor da lista está morto: TV e celulares precisam se achar no segundo
-  const q = `?mqtt=${encodeURIComponent('ws://127.0.0.1:1,ws://127.0.0.1:' + mq.address().port)}`;
   const browser = await chromium.launch();
-  const errors = []; let ok = 0;
+  const errors = []; let ok = 0, total = 0;
+  const scenarios = [
+    ['Supabase (MQTT fora do ar)', `?supabase=${encodeURIComponent('http://127.0.0.1:' + supa.address().port)}&mqtt=${encodeURIComponent('ws://127.0.0.1:1')}`, /servidores de mensagens: 1 de 2 \(próprio: ok\)/],
+    ['MQTT (1º servidor fora do ar)', `?nosupa=1&mqtt=${encodeURIComponent('ws://127.0.0.1:1,ws://127.0.0.1:' + mq.address().port)}`, /servidores de mensagens: 1 de 2/],
+  ];
+  for (const [label, q, statusRe] of scenarios) {
+  console.log('\n' + label); total += 6;
   try {
     const tvCtx = await browser.newContext();
     await tvCtx.addInitScript(() => { delete window.RTCPeerConnection; delete window.webkitRTCPeerConnection; }); // TV sem WebRTC
@@ -29,7 +44,7 @@ const assert = (c, m) => { if (!c) throw new Error(m); };
     await tv.waitForFunction(() => PP.remote.ready, null, { timeout: 8000 });
     const url = await tv.evaluate(() => PP.remote.controllerURL());
     assert(/net=relay/.test(url), 'link do QR sem net=relay: ' + url);
-    await tv.waitForFunction(() => /servidores de mensagens: 1 de 2/.test(document.getElementById('tv-status').textContent), null, { timeout: 10000 });
+    await tv.waitForFunction(() => (re) => new RegExp(re).test(document.getElementById('tv-status').textContent), statusRe.source, { timeout: 10000 });
     console.log('  ok   TV sem WebRTC abre a sala pelo servidor, mostra o diagnóstico e o QR aponta para a reserva'); ok++;
     const phCtx = await browser.newContext({ hasTouch: true });
     const phones = [];
@@ -51,6 +66,7 @@ const assert = (c, m) => { if (!c) throw new Error(m); };
     console.log(`  ok   latência ida e volta (servidor local): ${await phones[0].evaluate(() => PPController.rtt)} ms`); ok++;
     assert(!errors.length, errors.join(' | ')); console.log('  ok   sem erros de JavaScript'); ok++;
   } catch (e) { console.log('  FAIL ' + e.message.split('\n')[0]); }
-  await browser.close(); web.close(); mq.close(); aedes.close();
-  console.log(`\n${ok}/6 verificações passaram`); process.exit(ok === 6 ? 0 : 1);
+  }
+  await browser.close(); web.close(); mq.close(); supa.close(); aedes.close();
+  console.log(`\n${ok}/${total} verificações passaram`); process.exit(ok === total ? 0 : 1);
 })();
