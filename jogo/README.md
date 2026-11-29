@@ -13,7 +13,7 @@ Personagens, nomes, arte, sons e mapas são originais.
 |---|---|---|---|---|
 | Mover | WASD ou setas | WASD | Setas | analógico / direcional |
 | Pegar, soltar, entregar | Espaço | Espaço | K | A |
-| Cortar, lavar (segurar) | E | E | L | X |
+| Cortar, lavar, extintor (segurar) | E | E | L | X |
 | Correr (dash) | Shift | Shift esq. | J | B |
 | Pausa | Esc | Esc | Esc | Start |
 
