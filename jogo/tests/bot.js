@@ -77,7 +77,7 @@
         }
         const tx = tgt[0] + 0.5, ty = tgt[1] + 0.5, dx = tx - p.x, dy = ty - p.y, d = Math.hypot(dx, dy);
         const ice = (k.tile(sx, sy) || {}).ice;
-        if (!path.length && d < (ice ? 0.22 : 0.16) && (!ice || Math.hypot(p.vx, p.vy) < 1.2)) return true;
+        if (!path.length && d < (ice ? 0.25 : 0.16) && (!ice || Math.hypot(p.vx, p.vy) < 0.35)) return true;
         st.prog = st.prog || { x: p.x, y: p.y, n: 0, side: 0 };
         if (Math.hypot(p.x - st.prog.x, p.y - st.prog.y) < 0.02) st.prog.n++; else { st.prog.n = 0; st.prog.x = p.x; st.prog.y = p.y; }
         if (st.prog.n > 20 && !st.prog.side) st.prog.side = 25;
@@ -169,7 +169,7 @@
       this.dest = null;
       // ---- incêndio ----
       if (fires.length) {
-        const ext = all.find((t) => t.item && t.item.kind === 'extinguisher' && !t.fire);
+        const ext = all.find((t) => t.item && t.item.kind === 'extinguisher');
         if (ext && !s.players.some((q) => q !== p && q.held && q.held.kind === 'extinguisher')) return this.act(ext);
       }
       if (can('serve')) {

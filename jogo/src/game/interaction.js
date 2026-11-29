@@ -34,7 +34,8 @@
       const t = X.target(p, s.kitchen);
       const h = p.held, items = I();
       if (!t) { if (h) s.deny(p.x, p.y - 0.6, 'Coloque num balcão'); return; }
-      if (t.fire) return s.denyTile(t, 'Apague o fogo!');
+      // o extintor sempre pode ser pego, mesmo de um balcão em chamas
+      if (t.fire && !(!h && t.item && t.item.kind === 'extinguisher')) return s.denyTile(t, 'Apague o fogo!');
       switch (t.type) {
         case 'crate':
           if (!h) { p.held = items.ingredient(t.ingredient); s.sfx('pick'); return; }
@@ -207,7 +208,8 @@
       const items = I(), h = p.held;
       const t = s.state === 'playing' ? X.target(p, s.kitchen) : null;
       let pick = h ? 'Soltar' : 'Pegar', pickOn = false, use = 'Usar', useOn = false;
-      if (t && t.fire) pick = 'Apague o fogo';
+      if (t && t.fire && !(!h && t.item && t.item.kind === 'extinguisher')) pick = 'Apague o fogo';
+      else if (t && t.fire) { pick = 'Pegar extintor'; pickOn = true; }
       else if (t) {
         switch (t.type) {
           case 'crate': if (!h) { pick = 'Pegar'; pickOn = true; } else if (h.kind === 'plate' && items.canAddPart(h, items.key(items.ingredient(t.ingredient)))) { pick = 'Pôr no prato'; pickOn = true; } break;

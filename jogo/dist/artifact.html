@@ -429,6 +429,23 @@
       spawns: [[2.5, 1.5], [10.5, 1.5], [2.5, 4.5], [10.5, 4.5]],
     },
     {
+      id: '1-S', world: 1, name: 'Cozinha Apertada',
+      secret: { from: '1-2', need: 'combo', value: 4, text: 'Faça combo x4 na fase 1-2' },
+      intro: 'Fase secreta! Uma cozinha minúscula, só dois pratos e pedidos sem parar. Cada passo conta.',
+      map: [
+        '#T#CSSC#O#',
+        '#........P',
+        '#..####..R',
+        '#........#',
+        '##X#WD#E##',
+      ],
+      duration: 150, recipes: ['tomato_soup', 'onion_soup'],
+      plates: 2, plateReturnDelay: 5,
+      orders: { initial: 2, max: 4, interval: { 1: 18, 2: 14, 3: 12, 4: 11 }, expire: 75, emptyDelay: 2 },
+      stars: { 1: [50, 110, 150], 2: [60, 140, 200], 3: [70, 160, 230], 4: [80, 180, 260] },
+      spawns: [[2.5, 1.5], [7.5, 1.5], [2.5, 3.5], [7.5, 3.5]],
+    },
+    {
       id: '2-1', world: 2, name: 'Dois Trucks',
       intro: 'Ingredientes no truck da esquerda, chapa e janela no da direita. De tempos em tempos os trucks se separam: use os balcões do meio para passar coisas de um lado para o outro.',
       newMechanic: 'Cozinha que se separa',
@@ -512,6 +529,28 @@
       spawns: [[3.5, 2.5], [10.5, 2.5], [3.5, 3.5], [10.5, 3.5]],
     },
     {
+      id: '2-S', world: 2, name: 'Comboio Noturno',
+      secret: { from: '2-2', need: 'stars', value: 3, text: 'Ganhe 3 estrelas na fase 2-2' },
+      intro: 'Fase secreta! Os trucks viajam de noite: só os faróis iluminam. A esteira continua levando tudo de um truck ao outro.',
+      dark: true,
+      map: [
+        '#1#2#3#~#KK#S#',
+        '#.....#~#....#',
+        'C.....>>>....P',
+        'T.....ggg....R',
+        'C.....#~#....#',
+        '##XE###~#WDE##',
+      ],
+      crates: { 1: 'bun', 2: 'meat', 3: 'lettuce' },
+      beltStep: 0.6,
+      dynamic: { g: { base: 'floor', alt: 'void', cycle: [16, 10], offset: 4, warn: 3, msgs: ['Os trucks vão se separar!', 'Os trucks vão se juntar!'] } },
+      duration: 180, recipes: ['burger_lettuce', 'burger_full', 'tomato_soup'],
+      plates: 4, plateReturnDelay: 6,
+      orders: { initial: 2, max: 4, interval: { 1: 18, 2: 14, 3: 12, 4: 11 }, expire: 80, emptyDelay: 2 },
+      stars: { 1: [40, 90, 130], 2: [60, 130, 190], 3: [70, 150, 220], 4: [80, 170, 250] },
+      spawns: [[3.5, 2.5], [10.5, 2.5], [3.5, 3.5], [10.5, 3.5]],
+    },
+    {
       id: '3-1', world: 3, name: 'Lago Congelado',
       intro: 'Batata frita e peixe com fritas: corte e jogue no cesto da fritadeira. Cuidado com as manchas de gelo: você escorrega e demora a parar.',
       newMechanic: 'Fritadeira e gelo',
@@ -590,6 +629,26 @@
       orders: { initial: 2, max: 4, interval: { 1: 18, 2: 14, 3: 12, 4: 11 }, expire: 90, emptyDelay: 2 },
       stars: { 1: [60, 130, 190], 2: [80, 180, 270], 3: [90, 200, 300], 4: [100, 220, 330] },
       spawns: [[1.5, 1.5], [12.5, 1.5], [1.5, 5.5], [12.5, 5.5]],
+    },
+    {
+      id: '3-S', world: 3, name: 'Avalanche',
+      secret: { from: '3-3', need: 'delivered', value: 10, text: 'Entregue 10 pedidos na fase 3-3' },
+      intro: 'Fase secreta! Tudo é gelo e o gelo fino do meio racha rápido. Peixe com fritas e peixe grelhado.',
+      map: [
+        '#4#CC#FF#KK#',
+        '#====tt====#',
+        '5====tt====P',
+        '3====##====R',
+        '#==========#',
+        '##X#WD#E####',
+      ],
+      crates: { 3: 'lettuce', 4: 'fish', 5: 'potato' },
+      dynamic: { t: { base: 'floor', alt: 'void', ice: true, cycle: [10, 6], warn: 2.5, msgs: ['O gelo vai rachar!', 'O gelo vai congelar!'] } },
+      duration: 180, recipes: ['fish_chips', 'grilled_fish'],
+      plates: 4, plateReturnDelay: 6,
+      orders: { initial: 2, max: 4, interval: { 1: 17, 2: 13, 3: 11, 4: 10 }, expire: 80, emptyDelay: 2 },
+      stars: { 1: [40, 80, 120], 2: [50, 110, 160], 3: [60, 130, 190], 4: [70, 150, 220] },
+      spawns: [[2.5, 1.5], [8.5, 1.5], [2.5, 4.5], [8.5, 4.5]],
     },
     {
       id: '4-1', world: 4, name: 'Saguão dos Portais',
@@ -679,6 +738,30 @@
       spawns: [[1.5, 1.5], [11.5, 1.5], [3.5, 5.5], [11.5, 5.5]],
     },
     {
+      id: '4-S', world: 4, name: 'Labirinto Fantasma',
+      secret: { from: '4-1', need: 'combo', value: 4, text: 'Faça combo x4 na fase 4-1' },
+      intro: 'Fase secreta! Duas salas no escuro ligadas só por portais, e os móveis não param de se mexer.',
+      dark: true,
+      map: [
+        '#O#MCC#SSS###',
+        '#.....#.....#',
+        '#.ww..#..uu.P',
+        '#a.uu.#b.ww.R',
+        '#.....#.....#',
+        '#....b#....a#',
+        '##X#E##WD####',
+      ],
+      dynamic: {
+        w: { base: 'counter', alt: 'floor', cycle: [10, 10], warn: 2.5, msgs: ['Os móveis vão se mexer!', 'Os móveis vão se mexer!'] },
+        u: { base: 'floor', alt: 'counter', cycle: [10, 10], warn: 2.5 },
+      },
+      duration: 180, recipes: ['onion_soup', 'mushroom_soup'],
+      plates: 4, plateReturnDelay: 6,
+      orders: { initial: 2, max: 4, interval: { 1: 18, 2: 14, 3: 12, 4: 11 }, expire: 80, emptyDelay: 2 },
+      stars: { 1: [60, 120, 170], 2: [70, 160, 230], 3: [80, 180, 260], 4: [90, 200, 290] },
+      spawns: [[1.5, 1.5], [10.5, 1.5], [1.5, 5.5], [10.5, 5.5]],
+    },
+    {
       id: '5-1', world: 5, name: 'Pizzaria no Terraço',
       intro: 'Pizza! Abra a massa na tábua e ponha na forma; depois molho (tomate cortado) e queijo cortado. Leve a forma ao forno. Uma ponte liga os dois lados do telhado.',
       newMechanic: 'Forno e pizza',
@@ -760,6 +843,27 @@
       plates: 4, plateReturnDelay: 6,
       orders: { initial: 2, max: 4, interval: { 1: 20, 2: 15, 3: 13, 4: 12 }, expire: 95, emptyDelay: 2 },
       stars: { 1: [60, 130, 180], 2: [90, 210, 320], 3: [100, 230, 350], 4: [110, 250, 380] },
+      spawns: [[3.5, 1.5], [9.5, 1.5], [3.5, 5.5], [9.5, 5.5]],
+    },
+    {
+      id: '5-S', world: 5, name: 'Engarrafamento',
+      secret: { from: '5-1', need: 'stars', value: 3, text: 'Ganhe 3 estrelas na fase 5-1' },
+      intro: 'Fase secreta! Duas pistas, carros nos dois sentidos. Pizza de carne e hambúrguer.',
+      map: [
+        '#6#7#T#CC#VV##',
+        '#.Y......Y...#',
+        '..............',
+        '#............#',
+        '..............',
+        '#............R',
+        '#KKC2#1#WDXEP#',
+      ],
+      crates: { 1: 'bun', 2: 'meat', 6: 'dough', 7: 'cheese' },
+      cars: [{ row: 2, every: 7, speed: 6, offset: 4, dirs: [1] }, { row: 4, every: 7, speed: 6, offset: 7.5, dirs: [-1] }],
+      duration: 180, recipes: ['pizza', 'pizza_meat', 'burger'],
+      plates: 4, plateReturnDelay: 6,
+      orders: { initial: 2, max: 4, interval: { 1: 20, 2: 15, 3: 13, 4: 12 }, expire: 80, emptyDelay: 2 },
+      stars: { 1: [40, 80, 120], 2: [60, 140, 200], 3: [70, 160, 230], 4: [80, 180, 260] },
       spawns: [[3.5, 1.5], [9.5, 1.5], [3.5, 5.5], [9.5, 5.5]],
     },
     {
@@ -848,6 +952,27 @@
       orders: { initial: 2, max: 5, interval: { 1: 20, 2: 15, 3: 13, 4: 11 }, expire: 110, emptyDelay: 2 },
       stars: { 1: [70, 160, 230], 2: [90, 210, 310], 3: [100, 230, 340], 4: [110, 250, 370] },
       spawns: [[3.5, 1.5], [12.5, 1.5], [3.5, 5.5], [12.5, 5.5]],
+    },
+    {
+      id: '6-S', world: 6, name: 'Cozinha do Caos',
+      secret: { from: '6-4', need: 'stars', value: 2, text: 'Ganhe 2 estrelas no Banquete Real (6-4)' },
+      intro: 'A fase mais difícil do jogo: gelo, portais e pontes que somem, com sopa, X-Salada e pizza.',
+      map: [
+        '#O#6#7##VV#SS#',
+        '#.....#.==...#',
+        '3.a...gg==.b.P',
+        '#.Y...#.==.Y.R',
+        '1.b...gg==.a.#',
+        '#.....#......#',
+        '#CC2XE##KKCWD#',
+      ],
+      crates: { 1: 'bun', 2: 'meat', 3: 'lettuce', 6: 'dough', 7: 'cheese' },
+      dynamic: { g: { base: 'floor', alt: 'void', cycle: [14, 10], warn: 3, msgs: ['As pontes vão se abrir!', 'As pontes vão fechar!'] } },
+      duration: 210, recipes: ['onion_soup', 'burger_lettuce', 'pizza'],
+      plates: 4, plateReturnDelay: 6,
+      orders: { initial: 2, max: 4, interval: { 1: 19, 2: 14, 3: 12, 4: 11 }, expire: 80, emptyDelay: 2 },
+      stars: { 1: [50, 120, 180], 2: [70, 160, 230], 3: [80, 180, 260], 4: [90, 200, 290] },
+      spawns: [[3.5, 1.5], [11.5, 1.5], [3.5, 5.5], [11.5, 5.5]],
     },
   ];
 })();
@@ -1338,7 +1463,8 @@
       const t = X.target(p, s.kitchen);
       const h = p.held, items = I();
       if (!t) { if (h) s.deny(p.x, p.y - 0.6, 'Coloque num balcão'); return; }
-      if (t.fire) return s.denyTile(t, 'Apague o fogo!');
+      // o extintor sempre pode ser pego, mesmo de um balcão em chamas
+      if (t.fire && !(!h && t.item && t.item.kind === 'extinguisher')) return s.denyTile(t, 'Apague o fogo!');
       switch (t.type) {
         case 'crate':
           if (!h) { p.held = items.ingredient(t.ingredient); s.sfx('pick'); return; }
@@ -1511,7 +1637,8 @@
       const items = I(), h = p.held;
       const t = s.state === 'playing' ? X.target(p, s.kitchen) : null;
       let pick = h ? 'Soltar' : 'Pegar', pickOn = false, use = 'Usar', useOn = false;
-      if (t && t.fire) pick = 'Apague o fogo';
+      if (t && t.fire && !(!h && t.item && t.item.kind === 'extinguisher')) pick = 'Apague o fogo';
+      else if (t && t.fire) { pick = 'Pegar extintor'; pickOn = true; }
       else if (t) {
         switch (t.type) {
           case 'crate': if (!h) { pick = 'Pegar'; pickOn = true; } else if (h.kind === 'plate' && items.canAddPart(h, items.key(items.ingredient(t.ingredient)))) { pick = 'Pôr no prato'; pickOn = true; } break;
