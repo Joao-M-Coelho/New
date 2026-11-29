@@ -7,5 +7,10 @@
     { name: 'Tito', body: '#3b7fc4', apron: '#dcebf8', skin: '#8d5b3a', hair: '#1f1612' },
     { name: 'Nina', body: '#2f9e6e', apron: '#d7f1e4', skin: '#c98e62', hair: '#2b1a10' },
     { name: 'Zeca', body: '#e2a32b', apron: '#fff1cf', skin: '#f3d2b6', hair: '#a0522d' },
+    // Liberados por estrelas na campanha
+    { name: 'Lua', body: '#8e5cc4', apron: '#efe4fb', skin: '#e7b892', hair: '#2a1a3a', unlock: 8 },
+    { name: 'Dito', body: '#d9467a', apron: '#fde2ec', skin: '#a8704a', hair: '#1b1210', unlock: 20 },
+    { name: 'Rosa', body: '#2bb3b1', apron: '#d9f6f5', skin: '#f5cfae', hair: '#7a3b14', unlock: 40 },
+    { name: 'Chef Baltazar', body: '#3a3f4a', apron: '#ffffff', skin: '#c98e62', hair: '#d8d8d8', unlock: 70 },
   ];
 })();

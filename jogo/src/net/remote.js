@@ -75,7 +75,7 @@
       s.cid = cid; s.online = true; s.last = performance.now(); s.ctxKey = null;
       s.prevPick = s.in.pick = 0; s.prevDash = s.in.dash = 0;
       this.byConn.set(cid, s);
-      const look = PP.data.characters[i];
+      const look = PP.data.characters[(PP.app.looks || [])[i] != null ? PP.app.looks[i] : i];
       this.host.send(cid, { t: 'welcome', slot: i, name: look.name, color: look.body });
       this.sendState(cid);
       PP.app.audio.play('order');

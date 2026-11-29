@@ -44,8 +44,31 @@
       this.menu();
     },
     show(id) { ['menu', 'pause', 'results', 'tv'].forEach((s) => ($(s).hidden = s !== id)); },
+    totalStars() { return PP.data.levels.reduce((n, _, i) => n + this.bestStars(i), 0); },
+    // Personagens: cada jogador escolhe um diferente; alguns liberam com estrelas.
+    renderLooks() {
+      const app = this.app, chars = PP.data.characters, stars = this.totalStars();
+      app.looks = app.looks || (PP.save.data.settings.looks || [0, 1, 2, 3]).slice();
+      const box = $('looks'); box.innerHTML = '';
+      for (let i = 0; i < this.players; i++) {
+        const c = chars[app.looks[i]] || chars[i];
+        const b = document.createElement('button'); b.className = 'look'; b.id = 'look-' + i;
+        b.innerHTML = `<i style="background:${c.body}"></i>P${i + 1} ${c.name}`;
+        b.addEventListener('click', () => {
+          for (let k = 1; k <= chars.length; k++) {
+            const j = (app.looks[i] + k) % chars.length;
+            if ((chars[j].unlock || 0) <= stars && !app.looks.slice(0, this.players).some((x, q) => q !== i && x === j)) { app.looks[i] = j; break; }
+          }
+          PP.save.data.settings.looks = app.looks.slice(); PP.save.store(); this.renderLooks();
+        });
+        box.appendChild(b);
+      }
+      const nextLock = chars.filter((c) => (c.unlock || 0) > stars).sort((a, b) => a.unlock - b.unlock)[0];
+      $('looks-note').textContent = nextLock ? `${nextLock.name} libera com ${nextLock.unlock} estrelas (você tem ${stars})` : `Todos os cozinheiros liberados!`;
+    },
     setPlayers(n) {
       this.players = n;
+      this.renderLooks();
       document.querySelectorAll('[data-players]').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.players === n)));
       const pads = this.app.input.padsConnected();
       let html = '';
@@ -134,7 +157,7 @@
       if (!inGame) {
         const keep = R.slots.filter(Boolean);
         R.slots = [0, 1, 2, 3].map((i) => keep[i] || null);
-        R.slots.forEach((s, i) => { if (s && s.index !== i) { s.index = i; const look = PP.data.characters[i]; if (s.cid) R.host.send(s.cid, { t: 'welcome', slot: i, name: look.name, color: look.body }); } });
+        R.slots.forEach((s, i) => { if (s && s.index !== i) { s.index = i; const look = PP.data.characters[(this.app.looks || [])[i] != null ? this.app.looks[i] : i]; if (s.cid) R.host.send(s.cid, { t: 'welcome', slot: i, name: look.name, color: look.body }); } });
       }
       this.players = R.slots.filter(Boolean).length;
       this.show(null);

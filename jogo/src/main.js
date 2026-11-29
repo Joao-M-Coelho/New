@@ -15,7 +15,7 @@
   app.renderer = new PP.Renderer(document.getElementById('game'));
 
   app.makeSession = (levelIndex, players, seed) => new PP.Session({
-    def: app.mode === 'versus' ? PP.data.arenas[app.arenaIndex] : PP.data.levels[levelIndex], players, input: app.input, audio: app.audio,
+    def: app.mode === 'versus' ? PP.data.arenas[app.arenaIndex] : PP.data.levels[levelIndex], players, looks: app.looks, input: app.input, audio: app.audio,
     seed: seed != null ? seed : (Date.now() & 0xffffff),
     onEnd: (r) => { app.input.capture = false; PP.UI.showResults(r); },
   });
@@ -45,6 +45,12 @@
     } else if (s) s.updateFx(dt);
     app.input.endFrame();
   };
+  // Música: toca durante a partida, para na pausa e no fim.
+  setInterval(() => {
+    const s = app.session;
+    if (s && !app.preview && !s.paused && s.state !== 'ended') app.audio.music(s.def.world, s.state === 'playing' && s.timeLeft < 30);
+    else app.audio.stopMusic();
+  }, 250);
   app.render = () => { if (app.session) app.renderer.draw(app.session, app.preview); };
   // Usado pelos testes automatizados: avança o jogo em passos fixos.
   app.advance = (sec) => { const n = Math.round(sec * 60); for (let i = 0; i < n; i++) app.step(1 / 60); app.render(); };

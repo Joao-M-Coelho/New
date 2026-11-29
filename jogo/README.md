@@ -40,37 +40,38 @@ estar hospedado num endereço HTTPS (a pasta `dist/` gerada pelo build).
 Para usar um servidor de pareamento próprio, acrescente ao endereço
 `?peerHost=...&peerPort=...&peerPath=...`.
 
-## Estado atual: fases 1-1 e 1-2 completas e testadas
+## Conteúdo
 
-**Cantina da Esquina** (sopa de tomate): pegar tomate na caixa, cortar na tábua
-(segurando o botão, com progresso), cozinhar 3 na panela, servir num prato,
-entregar na janela. Os pratos voltam sujos e são lavados na pia.
+**Campanha:** 6 mundos, 24 fases e 6 fases secretas. Cada mundo traz uma mecânica nova.
 
-Sistemas funcionando: movimento com aceleração e dash, colisão com balcões e
-entre cozinheiros, interação contextual, ingredientes com estados (inteiro,
-cortado), corte, cozimento com timer por fogão, ponto, alerta e queima, lixeira,
-pratos limitados com retorno sujo e lavagem, fila de pedidos com expiração,
-combo por ordem, gorjeta por rapidez, timer da fase, estrelas calibradas por
-número de jogadores, recorde salvo, pausa, reinício, efeitos sonoros e visuais.
+| Mundo | Mecânicas | Receitas |
+|---|---|---|
+| 1 Cidade | corte, panela, fogo e extintor, frigideira, montagem no prato | sopas, hambúrguer, X-Salada, X-Tudo |
+| 2 Food Trucks | cozinha que se separa, esteira, rampas alternadas | saladas, hambúrgueres, sopas |
+| 3 Gelo | fritadeira, chão escorregadio, gelo fino que racha | batata frita, peixe com fritas, peixe grelhado |
+| 4 Casarão | portais, móveis que se mexem, escuridão | sopas, hambúrgueres, peixe |
+| 5 Telhados | forno e pizza, carros atravessando a cozinha | pizzas, hambúrgueres, saladas |
+| 6 Reino Encantado | combinações de tudo; 6-4 é o banquete final | todas |
 
-**Bistrô do Viaduto** (fase 1-2, libera com 1 estrela na 1-1): entra a sopa de
-cebola, misturada nos pedidos com a de tomate. Ingredientes trocados geram uma
-sopa inválida, que vai para o lixo. Mecânica nova: **fogo**. Panela queimada
-esquecida no fogão pega fogo em 4 s, bloqueia a estação e se espalha para um
-balcão vizinho a cada 7 s. Pegue o extintor e segure "usar" para apagar. A
-panela apagada não reacende: esvazie no lixo e o fogão volta a funcionar.
+Fase normal libera com 1 estrela na anterior. As secretas liberam por conquista
+(combo x4, 3 estrelas ou número de entregas numa fase específica).
 
-## Arquitetura
+**Versus:** dois times (P1+P3 contra P2+P4) em arenas espelhadas, com os mesmos pedidos.
+
+**Cozinheiros:** 8 personagens, 4 liberados por estrelas na campanha. Música sintetizada por mundo.
+
+## Arquitetura## Arquitetura
 
 Cada sistema fica num arquivo; as fases são só dados.
 
 ```
 src/
   core/    util.js (RNG com semente) · input.js (InputManager) · audio.js (AudioManager) · save.js (SaveSystem)
-  data/    ingredients.js · recipes.js (receitas, tempos, pontuação) · characters.js · levels.js
+  data/    ingredients.js · recipes.js (recipientes, receitas) · characters.js · worlds.js · levels.js · arenas.js
   game/    items.js (ingredientes, panelas, pratos) · kitchen.js (mapa -> estações)
            player.js (PlayerController + física) · interaction.js (InteractionSystem)
-           stations.js (cozimento, retorno de pratos) · orders.js (pedidos, combo, pontos)
+           stations.js (cozimento, fogo, retorno de pratos) · dynamic.js (pontes, móveis, esteiras)
+           traffic.js (carros) · orders.js (pedidos, combo, pontos, times)
            session.js (GameManager da partida, timer, resultado)
   render/  renderer.js (cozinha e HUD)
   net/     transport.js (WebRTC/PeerJS ou canal local) · remote.js (sala da TV, vagas, vibração)
@@ -88,7 +89,7 @@ estrela por número de jogadores. Nenhuma lógica precisa mudar.
 ## Testes
 
 ```
-npm test               # jogo (49) + modo TV com 5 celulares emulados (15)
+npm test               # jogo (49) + modo TV (16) + campanha e versus (13)
 npm install && npm run test:webrtc   # modo TV pelo WebRTC real, com servidor de pareamento local
 ```
 
@@ -105,6 +106,5 @@ calibrar as metas de estrela.
 
 ## Próximos passos
 
-1. Fase 1-3 com uma nova mecânica.
-2. Campanha em 6 mundos com cozinhas que se transformam.
-3. Fases secretas, modo versus, seleção de personagem, música.
+1. Ajustes finos a partir de partidas reais (metas de estrela das fases com carros e escuridão foram estimadas).
+2. Versus pelo modo TV com celulares.

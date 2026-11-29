@@ -37,6 +37,35 @@
       const g = c.createGain(); g.gain.value = v;
       src.connect(f); f.connect(g); g.connect(this.master); src.start(t);
     }
+    // Música sintetizada: baixo + arpejo por mundo; acelera nos últimos 30 s.
+    music(world, fast) {
+      if (!this.ctx || !this.enabled) return this.stopMusic();
+      const SONGS = {
+        1: { bpm: 112, root: 48, scale: [0, 4, 7, 9, 12, 9, 7, 4], wave: 'triangle' },
+        2: { bpm: 120, root: 50, scale: [0, 3, 5, 7, 10, 7, 5, 3], wave: 'square' },
+        3: { bpm: 100, root: 52, scale: [0, 7, 12, 14, 16, 14, 12, 7], wave: 'sine' },
+        4: { bpm: 96, root: 45, scale: [0, 3, 6, 10, 12, 10, 6, 3], wave: 'triangle' },
+        5: { bpm: 126, root: 47, scale: [0, 4, 7, 11, 12, 11, 7, 4], wave: 'square' },
+        6: { bpm: 108, root: 53, scale: [0, 2, 4, 7, 9, 12, 9, 7], wave: 'sine' },
+      };
+      const song = SONGS[world] || SONGS[1], key = world + (fast ? 'f' : '');
+      if (this.songKey === key) return;
+      this.stopMusic(); this.songKey = key;
+      const step = 60 / (song.bpm * (fast ? 1.25 : 1)) / 2;
+      let i = 0, next = this.ctx.currentTime + 0.05;
+      const midi = (n) => 440 * Math.pow(2, (n - 69) / 12);
+      const note = (f, t, d, type, v) => { const o = this.ctx.createOscillator(), g = this.ctx.createGain(); o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g); g.connect(this.master); o.start(t); o.stop(t + d + 0.02); };
+      this.musicTimer = setInterval(() => {
+        if (!this.ctx) return;
+        while (next < this.ctx.currentTime + 0.2) {
+          const deg = song.scale[i % song.scale.length];
+          note(midi(song.root + 24 + deg), next, step * 0.9, song.wave, 0.025);
+          if (i % 4 === 0) note(midi(song.root + (i % 16 < 8 ? 0 : 5)), next, step * 1.8, 'sine', 0.06);
+          next += step; i++;
+        }
+      }, 60);
+    }
+    stopMusic() { if (this.musicTimer) clearInterval(this.musicTimer); this.musicTimer = null; this.songKey = null; }
     play(name) {
       if (!this.ctx || !this.enabled) return;
       const now = performance.now();

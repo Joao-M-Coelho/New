@@ -21,13 +21,13 @@
   body { background: var(--bg); color: var(--ink); font-family: var(--body); overflow: hidden; }
   #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
   .screen {
-    position: fixed; inset: 0; display: grid; place-items: center; overflow-y: auto;
+    position: fixed; inset: 0; display: flex; overflow-y: auto;
     padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
     background: rgba(18, 26, 34, 0.62); backdrop-filter: blur(3px);
   }
   .card {
     background: var(--panel); border-radius: 22px; padding: 28px clamp(18px, 4vw, 34px);
-    width: min(720px, 100%); box-shadow: 0 6px 0 #c9b391, 0 24px 60px rgba(0,0,0,.45);
+    width: min(720px, 100%); margin: auto; box-shadow: 0 6px 0 #c9b391, 0 24px 60px rgba(0,0,0,.45);
     display: grid; gap: 18px;
   }
   .card.small { width: min(420px, 100%); text-align: center; }
@@ -62,6 +62,8 @@
   button.primary { background: var(--tomato); color: #fff; box-shadow: 0 4px 0 var(--tomato-dark); font-size: 22px; padding: 12px 28px; }
   button:disabled { opacity: .5; cursor: default; }
   button:focus-visible { outline: 3px solid #3b7fc4; outline-offset: 3px; }
+  details.ctl summary { font: 800 15px var(--display); color: var(--muted); text-transform: uppercase; letter-spacing: .06em; cursor: pointer; }
+  details.ctl[open] summary { margin-bottom: 8px; }
   .controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; }
   .controls table { border-collapse: collapse; width: 100%; font-size: 14px; }
   .controls td { padding: 3px 0; vertical-align: top; }
@@ -89,6 +91,8 @@
   .room { font: 800 22px var(--display); letter-spacing: .04em; }
   .room b { font-size: 40px; color: var(--tomato); letter-spacing: .18em; margin-left: 6px; }
   .url { font: 700 12px var(--body); color: var(--muted); word-break: break-all; max-width: 260px; text-align: center; }
+  .look { display: flex; gap: 6px; align-items: center; font-size: 15px; padding: 8px 12px; }
+  .look i { width: 18px; height: 18px; border-radius: 50%; display: inline-block; border: 2px solid rgba(0,0,0,.15); }
   .slots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .slot { display: flex; gap: 10px; align-items: center; border: 2px dashed var(--line); border-radius: 14px; padding: 10px 12px; min-height: 56px; }
   .slot.on { border-style: solid; background: #fff; }
@@ -119,10 +123,13 @@
         <button data-players="1" id="pl-1">1</button><button data-players="2" id="pl-2">2</button><button data-players="3" id="pl-3">3</button><button data-players="4" id="pl-4">4</button>
       </div>
     </div>
+    <div class="row"><h4 style="margin:0">Cozinheiros</h4><div class="seg" id="looks"></div><span class="note" id="looks-note"></span></div>
     <div id="pad-warning" class="warn" hidden></div>
-    <div id="controls" class="controls"></div>
+    <details class="ctl"><summary>Controles</summary><div id="controls" class="controls"></div></details>
     <div class="row">
       <button class="primary" id="btn-start">Começar turno</button>
+      <button id="btn-versus">Versus</button>
+      <button id="btn-arena" title="Trocar arena do versus"></button>
       <button id="btn-tv">Jogar na TV com celulares</button>
       <button id="btn-sound">Som: ligado</button>
     </div>
@@ -2619,6 +2626,11 @@ var qrcode = function() {
     { name: 'Tito', body: '#3b7fc4', apron: '#dcebf8', skin: '#8d5b3a', hair: '#1f1612' },
     { name: 'Nina', body: '#2f9e6e', apron: '#d7f1e4', skin: '#c98e62', hair: '#2b1a10' },
     { name: 'Zeca', body: '#e2a32b', apron: '#fff1cf', skin: '#f3d2b6', hair: '#a0522d' },
+    // Liberados por estrelas na campanha
+    { name: 'Lua', body: '#8e5cc4', apron: '#efe4fb', skin: '#e7b892', hair: '#2a1a3a', unlock: 8 },
+    { name: 'Dito', body: '#d9467a', apron: '#fde2ec', skin: '#a8704a', hair: '#1b1210', unlock: 20 },
+    { name: 'Rosa', body: '#2bb3b1', apron: '#d9f6f5', skin: '#f5cfae', hair: '#7a3b14', unlock: 40 },
+    { name: 'Chef Baltazar', body: '#3a3f4a', apron: '#ffffff', skin: '#c98e62', hair: '#d8d8d8', unlock: 70 },
   ];
 })();
 </script>
@@ -3292,6 +3304,52 @@ var qrcode = function() {
   ];
 })();
 </script>
+<script>/* src/data/arenas.js */
+// Arenas do modo versus: espelhadas, cada time com sua cozinha e sua janela.
+// Time Vermelho (P1, P3) à esquerda; Time Azul (P2, P4) à direita. A porta do meio deixa invadir.
+(function () {
+  const PP = (window.PP = window.PP || {});
+  PP.data = PP.data || {};
+  PP.data.arenas = [
+    {
+      id: 'V1', world: 1, versus: true, name: 'Duelo na Praça',
+      intro: 'Sopa de tomate e hambúrguer. Os dois times recebem os mesmos pedidos: vence quem fizer mais pontos.',
+      map: [
+        '#2CC#SS#SS#CC2#',
+        '#......#......#',
+        'T......#......T',
+        '1.............1',
+        'P......#......P',
+        'R......#......R',
+        '#KKXWDE#EDWXKK#',
+      ],
+      crates: { 1: 'bun', 2: 'meat' },
+      duration: 180, recipes: ['tomato_soup', 'burger'], plates: 3, plateReturnDelay: 6,
+      orders: { initial: 2, max: 3, interval: { 1: 20, 2: 16 }, expire: 90, emptyDelay: 2 },
+      stars: { 1: [0, 0, 0], 2: [0, 0, 0], 3: [0, 0, 0], 4: [0, 0, 0] },
+      spawns: [[3.5, 2.5], [11.5, 2.5], [3.5, 4.5], [11.5, 4.5]],
+    },
+    {
+      id: 'V2', world: 3, versus: true, name: 'Rinque Rival',
+      intro: 'Batata frita e peixe com fritas sobre o gelo. Cuidado ao invadir: o rinque escorrega.',
+      map: [
+        '#4CC#FF#FF#CC4#',
+        '#==...=#=...==#',
+        '5==...=#=...==5',
+        '#==.........==#',
+        'P==...=#=...==P',
+        'R==...=#=...==R',
+        '##XWDE##EDWX###',
+      ],
+      crates: { 4: 'fish', 5: 'potato' },
+      duration: 180, recipes: ['fries', 'fish_chips'], plates: 3, plateReturnDelay: 6,
+      orders: { initial: 2, max: 3, interval: { 1: 20, 2: 16 }, expire: 90, emptyDelay: 2 },
+      stars: { 1: [0, 0, 0], 2: [0, 0, 0], 3: [0, 0, 0], 4: [0, 0, 0] },
+      spawns: [[3.5, 3.5], [11.5, 3.5], [4.5, 1.5], [10.5, 1.5]],
+    },
+  ];
+})();
+</script>
 <script>/* src/core/input.js */
 // InputManager: teclado (dois jogadores no mesmo teclado) + até 4 gamepads.
 // Usa KeyboardEvent.code (posição física), então funciona em ABNT2 e US.
@@ -3417,6 +3475,35 @@ var qrcode = function() {
       const g = c.createGain(); g.gain.value = v;
       src.connect(f); f.connect(g); g.connect(this.master); src.start(t);
     }
+    // Música sintetizada: baixo + arpejo por mundo; acelera nos últimos 30 s.
+    music(world, fast) {
+      if (!this.ctx || !this.enabled) return this.stopMusic();
+      const SONGS = {
+        1: { bpm: 112, root: 48, scale: [0, 4, 7, 9, 12, 9, 7, 4], wave: 'triangle' },
+        2: { bpm: 120, root: 50, scale: [0, 3, 5, 7, 10, 7, 5, 3], wave: 'square' },
+        3: { bpm: 100, root: 52, scale: [0, 7, 12, 14, 16, 14, 12, 7], wave: 'sine' },
+        4: { bpm: 96, root: 45, scale: [0, 3, 6, 10, 12, 10, 6, 3], wave: 'triangle' },
+        5: { bpm: 126, root: 47, scale: [0, 4, 7, 11, 12, 11, 7, 4], wave: 'square' },
+        6: { bpm: 108, root: 53, scale: [0, 2, 4, 7, 9, 12, 9, 7], wave: 'sine' },
+      };
+      const song = SONGS[world] || SONGS[1], key = world + (fast ? 'f' : '');
+      if (this.songKey === key) return;
+      this.stopMusic(); this.songKey = key;
+      const step = 60 / (song.bpm * (fast ? 1.25 : 1)) / 2;
+      let i = 0, next = this.ctx.currentTime + 0.05;
+      const midi = (n) => 440 * Math.pow(2, (n - 69) / 12);
+      const note = (f, t, d, type, v) => { const o = this.ctx.createOscillator(), g = this.ctx.createGain(); o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g); g.connect(this.master); o.start(t); o.stop(t + d + 0.02); };
+      this.musicTimer = setInterval(() => {
+        if (!this.ctx) return;
+        while (next < this.ctx.currentTime + 0.2) {
+          const deg = song.scale[i % song.scale.length];
+          note(midi(song.root + 24 + deg), next, step * 0.9, song.wave, 0.025);
+          if (i % 4 === 0) note(midi(song.root + (i % 16 < 8 ? 0 : 5)), next, step * 1.8, 'sine', 0.06);
+          next += step; i++;
+        }
+      }, 60);
+    }
+    stopMusic() { if (this.musicTimer) clearInterval(this.musicTimer); this.musicTimer = null; this.songKey = null; }
     play(name) {
       if (!this.ctx || !this.enabled) return;
       const now = performance.now();
@@ -3616,7 +3703,7 @@ var qrcode = function() {
         pair[0].pair = pair[1]; pair[1].pair = pair[0];
       }
       const racks = this.of('rack');
-      if (racks.length) racks[0].clean = def.plates;
+      if (racks.length) { if (def.versus) racks.forEach((r) => (r.clean = def.plates)); else racks[0].clean = def.plates; }
       for (const s of this.of('sink')) s.rack = this.nearest(s, racks);
     }
     of(type) { return this.byType[type] || []; }
@@ -3792,8 +3879,8 @@ var qrcode = function() {
           if (h.kind !== 'plate') return s.denyTile(t, 'Sirva num prato');
           if (!h.food) return s.denyTile(t, 'Prato vazio');
           {
-            const res = s.orders.deliver(h.food, t);
-            if (res.ok) { p.held = null; s.queueReturn(); }
+            const res = s.ordersFor(t).deliver(h.food, t);
+            if (res.ok) { p.held = null; s.queueReturn(t); }
             else s.denyTile(t, res.reason);
           }
           return;
@@ -4092,11 +4179,12 @@ var qrcode = function() {
         }
       }
       // Pratos entregues voltam sujos depois de alguns segundos.
-      const ret = s.kitchen.of('return')[0];
       for (let i = s.returns.length - 1; i >= 0; i--) {
-        s.returns[i] -= dt;
-        if (s.returns[i] <= 0) {
+        const r = s.returns[i];
+        r.t -= dt;
+        if (r.t <= 0) {
           s.returns.splice(i, 1);
+          const ret = r.pass ? s.kitchen.nearest(r.pass, s.kitchen.of('return')) : s.kitchen.of('return')[0];
           if (ret) { ret.dirty++; s.sfx('return'); } else { const rack = s.kitchen.of('rack')[0]; if (rack) rack.clean++; }
         }
       }
@@ -4223,15 +4311,16 @@ var qrcode = function() {
   const PP = (window.PP = window.PP || {});
   let nextId = 1;
   class Orders {
-    constructor(session, def, players) {
-      this.s = session; this.cfg = def.orders; this.recipes = def.recipes;
+    // ledger: quem recebe pontos e estatísticas (a sessão, ou um time no versus).
+    constructor(session, def, players, ledger, rng) {
+      this.s = session; this.L = ledger || session; this.rng = rng || session.rng; this.cfg = def.orders; this.recipes = def.recipes;
       this.interval = this.cfg.interval[players] || this.cfg.interval[1];
       this.list = []; this.timer = this.interval; this.combo = 0;
     }
     start() { for (let i = 0; i < this.cfg.initial; i++) this.spawn(); }
     spawn() {
       if (this.list.length >= this.cfg.max) return;
-      const r = this.recipes[Math.floor(this.s.rng() * this.recipes.length)];
+      const r = this.recipes[Math.floor(this.rng() * this.recipes.length)];
       this.list.push({ id: nextId++, recipe: r, total: this.cfg.expire, left: this.cfg.expire, flash: 0, born: this.s.elapsed });
       this.s.sfx('order');
     }
@@ -4241,8 +4330,8 @@ var qrcode = function() {
         if (this.list[i].left > 0) continue;
         this.list.splice(i, 1);
         const pen = PP.data.scoring.expirePenalty;
-        this.s.score = Math.max(0, this.s.score - pen);
-        this.combo = 0; this.s.stats.failed++;
+        this.L.score = Math.max(0, this.L.score - pen);
+        this.combo = 0; this.L.stats.failed++;
         this.s.sfx('fail');
         this.s.banner('Pedido perdido  −' + pen, '#ff6b4a');
         this.s.shake = 0.3;
@@ -4263,8 +4352,8 @@ var qrcode = function() {
       const frac = Math.max(0, o.left / o.total);
       const tip = Math.max(1, Math.round(S.maxTip * frac)) * this.combo;
       const base = PP.data.recipes[rid].points;
-      this.s.score += base + tip;
-      const st = this.s.stats;
+      this.L.score += base + tip;
+      const st = this.L.stats;
       st.delivered++; st.tips += tip; st.maxCombo = Math.max(st.maxCombo, this.combo);
       this.s.sfx('deliver');
       if (this.combo >= 2) this.s.sfx('combo');
@@ -4284,12 +4373,22 @@ var qrcode = function() {
 (function () {
   const PP = (window.PP = window.PP || {});
   class Session {
-    constructor({ def, players, input, audio, seed = 1, onEnd = () => {} }) {
+    constructor({ def, players, input, audio, seed = 1, onEnd = () => {}, looks }) {
       this.def = def; this.input = input; this.audio = audio; this.onEnd = onEnd;
       this.rng = PP.util.rng(seed);
       this.kitchen = new PP.Kitchen(def);
-      this.players = def.spawns.slice(0, players).map((sp, i) => new PP.Player(i, sp[0], sp[1], PP.data.characters[i]));
+      this.players = def.spawns.slice(0, players).map((sp, i) => new PP.Player(i, sp[0], sp[1], PP.data.characters[(looks && looks[i]) != null ? looks[i] : i]));
       this.orders = new PP.Orders(this, def, players);
+      // Versus: dois times (P1+P3 contra P2+P4), cada um com seus pedidos (mesma sequência) e pontos.
+      if (def.versus) {
+        const perTeam = Math.max(1, Math.ceil(players / 2));
+        this.teams = [0, 1].map((i) => {
+          const team = { id: i, score: 0, stats: { delivered: 0, failed: 0, tips: 0, maxCombo: 0 } };
+          team.orders = new PP.Orders(this, def, perTeam, team, PP.util.rng(seed + 99));
+          return team;
+        });
+        this.players.forEach((p) => { p.team = p.index % 2; });
+      }
       this.timeLeft = def.duration; this.elapsed = 0;
       this.state = 'countdown'; this.countdown = 2.6; this.lastCount = 4;
       this.paused = false; this.score = 0; this.shake = 0;
@@ -4329,7 +4428,9 @@ var qrcode = function() {
       p.x = o.x + 0.5; p.y = o.y + 0.5; p.portalLock = o;
       this.puff(p.x, p.y, '#b9a6ff', 8); this.sfx('portal');
     }
-    queueReturn() { this.returns.push(this.def.plateReturnDelay); }
+    // Pedidos da janela usada: no versus, cada lado tem a sua.
+    ordersFor(tile) { return this.teams ? this.teams[tile.x < this.kitchen.w / 2 ? 0 : 1].orders : this.orders; }
+    queueReturn(pass) { this.returns.push({ t: this.def.plateReturnDelay, pass }); }
 
     // ---- laço principal ----
     update(dt) {
@@ -4342,7 +4443,7 @@ var qrcode = function() {
         this.countdown -= dt;
         const c = Math.ceil(this.countdown);
         if (c < this.lastCount && c > 0) { this.lastCount = c; this.sfx('count'); }
-        if (this.countdown <= 0) { this.state = 'playing'; this.orders.start(); this.sfx('go'); this.banner('Já!', '#5fe0a8'); }
+        if (this.countdown <= 0) { this.state = 'playing'; if (this.teams) this.teams.forEach((t) => t.orders.start()); else this.orders.start(); this.sfx('go'); this.banner('Já!', '#5fe0a8'); }
         for (const p of this.players) p.update(dt, { mx: 0, my: 0 }, this);
         return;
       }
@@ -4365,7 +4466,7 @@ var qrcode = function() {
       PP.dynamic.update(this, dt);
       PP.traffic.update(this, dt);
       PP.stations.update(this, dt);
-      this.orders.update(dt);
+      if (this.teams) this.teams.forEach((t) => t.orders.update(dt)); else this.orders.update(dt);
       if (this.timeLeft <= 0) this.end();
     }
     updateFx(dt) {
@@ -4387,6 +4488,7 @@ var qrcode = function() {
       const th = this.def.stars[n] || this.def.stars[1];
       const stars = th.filter((v) => this.score >= v).length;
       this.result = { score: this.score, stars, thresholds: th, players: n, stats: { ...this.stats }, level: this.def };
+      if (this.teams) { this.result.versus = this.teams.map((t) => ({ score: t.score, delivered: t.stats.delivered, failed: t.stats.failed })); this.result.stars = 0; }
       this.sfx('end');
       this.onEnd(this.result);
     }
@@ -4605,7 +4707,7 @@ var qrcode = function() {
       s.cid = cid; s.online = true; s.last = performance.now(); s.ctxKey = null;
       s.prevPick = s.in.pick = 0; s.prevDash = s.in.dash = 0;
       this.byConn.set(cid, s);
-      const look = PP.data.characters[i];
+      const look = PP.data.characters[(PP.app.looks || [])[i] != null ? PP.app.looks[i] : i];
       this.host.send(cid, { t: 'welcome', slot: i, name: look.name, color: look.body });
       this.sendState(cid);
       PP.app.audio.play('order');
@@ -5281,7 +5383,7 @@ var qrcode = function() {
       if (s.players.length > 1) {
         ctx.font = `800 ${Math.round(T * 0.2)}px ${FD}`; ctx.textAlign = 'center';
         const ty = hdy - T * 0.48;
-        ctx.fillStyle = L.body; rr(ctx, cx - T * 0.17, ty - T * 0.17, T * 0.34, T * 0.22, T * 0.08); ctx.fill();
+        ctx.fillStyle = p.team !== undefined ? ['#e24b3b', '#3b7fc4'][p.team] : L.body; rr(ctx, cx - T * 0.17, ty - T * 0.17, T * 0.34, T * 0.22, T * 0.08); ctx.fill();
         ctx.fillStyle = '#fff'; ctx.fillText('P' + (p.index + 1), cx, ty);
       }
     }
@@ -5310,7 +5412,30 @@ var qrcode = function() {
     }
 
     // ---- HUD ----
+    // Versus: pedidos de cada time na sua metade, placar dos dois, tempo no centro.
+    hudVersus(s) {
+      const ctx = this.ctx, W = this.W, H = this.H, pad = 14, TEAM = ['#e24b3b', '#3b7fc4'], NAME = ['Vermelho', 'Azul'];
+      const half = (W - 160) / 2, max = s.def.orders.max;
+      const cw = Math.max(80, Math.min(150, (half - pad - (max - 1) * 8) / max)), ch = Math.min(this.hudTop - 22, 96);
+      s.teams.forEach((tm, ti) => {
+        tm.orders.list.forEach((o, i) => this.orderCard(o, ti === 0 ? pad + i * (cw + 8) : W - pad - cw - i * (cw + 8), 10, cw, ch, s, i));
+        const bx = ti === 0 ? pad : W - pad - 210;
+        ctx.fillStyle = TEAM[ti]; rr(ctx, bx, H - 50, 210, 40, 12); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.font = `800 22px ${FD}`; ctx.textAlign = 'left'; ctx.fillText(String(tm.score), bx + 14, H - 21);
+        ctx.font = `700 12px ${FB}`; ctx.fillText(`Time ${NAME[ti]} · ${tm.stats.delivered} entregues`, bx + 70, H - 25);
+      });
+      const tl = Math.max(0, s.timeLeft), mm = Math.floor(Math.ceil(tl) / 60), ss = Math.ceil(tl) % 60;
+      ctx.fillStyle = tl <= 30 && Math.floor(s.elapsed * 2) % 2 ? '#b8382c' : '#14202b'; rr(ctx, W / 2 - 60, 10, 120, 58, 14); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.font = `800 30px ${FD}`; ctx.textAlign = 'center'; ctx.fillText(mm + ':' + String(ss).padStart(2, '0'), W / 2, 50);
+      s.banners.forEach((b, i) => { ctx.globalAlpha = Math.min(1, b.life / 0.4); ctx.font = `800 22px ${FD}`; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(20,24,30,0.9)'; ctx.strokeText(b.text, W / 2, this.hudTop + 22 + i * 28); ctx.fillStyle = b.color; ctx.fillText(b.text, W / 2, this.hudTop + 22 + i * 28); });
+      ctx.globalAlpha = 1;
+      if (s.state === 'countdown' || s.state === 'ended') {
+        const txt = s.state === 'ended' ? 'Tempo!' : Math.ceil(s.countdown) >= 3 ? 'Preparar...' : String(Math.ceil(s.countdown));
+        ctx.font = `800 ${Math.round(Math.min(W, H) * 0.12)}px ${FD}`; ctx.lineWidth = 10; ctx.strokeStyle = 'rgba(20,24,30,0.9)'; ctx.strokeText(txt, W / 2, H / 2); ctx.fillStyle = '#fff'; ctx.fillText(txt, W / 2, H / 2);
+      }
+    }
     hud(s) {
+      if (s.teams) return this.hudVersus(s);
       const ctx = this.ctx, W = this.W, H = this.H;
       const pad = 14;
       // Pedidos
@@ -5451,6 +5576,9 @@ var qrcode = function() {
       $('btn-menu').addEventListener('click', () => this.menu());
       $('btn-next').addEventListener('click', () => { this.app.levelIndex++; this.start(); });
       $('btn-tv').addEventListener('click', () => { PP.remote.open(); this.menu(); });
+      $('btn-versus').addEventListener('click', () => { if (this.players < 2) this.setPlayers(2); this.app.mode = 'versus'; this.start(); });
+      $('btn-arena').addEventListener('click', () => { this.app.arenaIndex = (this.app.arenaIndex + 1) % PP.data.arenas.length; this.updateArena(); });
+      this.updateArena();
       $('btn-tv-exit').addEventListener('click', () => { PP.remote.close(); this.menu(); });
       $('btn-tv-start').addEventListener('click', () => this.startTV());
       $('btn-tv-level').addEventListener('click', () => this.cycleLevel());
@@ -5469,8 +5597,31 @@ var qrcode = function() {
       this.menu();
     },
     show(id) { ['menu', 'pause', 'results', 'tv'].forEach((s) => ($(s).hidden = s !== id)); },
+    totalStars() { return PP.data.levels.reduce((n, _, i) => n + this.bestStars(i), 0); },
+    // Personagens: cada jogador escolhe um diferente; alguns liberam com estrelas.
+    renderLooks() {
+      const app = this.app, chars = PP.data.characters, stars = this.totalStars();
+      app.looks = app.looks || (PP.save.data.settings.looks || [0, 1, 2, 3]).slice();
+      const box = $('looks'); box.innerHTML = '';
+      for (let i = 0; i < this.players; i++) {
+        const c = chars[app.looks[i]] || chars[i];
+        const b = document.createElement('button'); b.className = 'look'; b.id = 'look-' + i;
+        b.innerHTML = `<i style="background:${c.body}"></i>P${i + 1} ${c.name}`;
+        b.addEventListener('click', () => {
+          for (let k = 1; k <= chars.length; k++) {
+            const j = (app.looks[i] + k) % chars.length;
+            if ((chars[j].unlock || 0) <= stars && !app.looks.slice(0, this.players).some((x, q) => q !== i && x === j)) { app.looks[i] = j; break; }
+          }
+          PP.save.data.settings.looks = app.looks.slice(); PP.save.store(); this.renderLooks();
+        });
+        box.appendChild(b);
+      }
+      const nextLock = chars.filter((c) => (c.unlock || 0) > stars).sort((a, b) => a.unlock - b.unlock)[0];
+      $('looks-note').textContent = nextLock ? `${nextLock.name} libera com ${nextLock.unlock} estrelas (você tem ${stars})` : `Todos os cozinheiros liberados!`;
+    },
     setPlayers(n) {
       this.players = n;
+      this.renderLooks();
       document.querySelectorAll('[data-players]').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.players === n)));
       const pads = this.app.input.padsConnected();
       let html = '';
@@ -5533,7 +5684,9 @@ var qrcode = function() {
       $('level-record').textContent = rec.best ? `Recorde: ${rec.best} pts · ${'★'.repeat(rec.stars)}${'☆'.repeat(3 - rec.stars)}` : 'Sem recorde ainda';
       $('level-goals').textContent = `Metas (${this.players} ${this.players > 1 ? 'jogadores' : 'jogador'}): ★ ${th[0]}  ·  ★★ ${th[1]}  ·  ★★★ ${th[2]}`;
     },
+    updateArena() { $('btn-arena').textContent = 'Arena: ' + PP.data.arenas[this.app.arenaIndex].name; },
     menu() {
+      this.app.mode = 'campaign';
       this.app.toMenu();
       if (PP.remote.active) { this.show('tv'); this.renderTV(); PP.remote.changed(); setTimeout(() => $('btn-tv-start').focus(), 0); return; }
       this.show('menu');
@@ -5557,7 +5710,7 @@ var qrcode = function() {
       if (!inGame) {
         const keep = R.slots.filter(Boolean);
         R.slots = [0, 1, 2, 3].map((i) => keep[i] || null);
-        R.slots.forEach((s, i) => { if (s && s.index !== i) { s.index = i; const look = PP.data.characters[i]; if (s.cid) R.host.send(s.cid, { t: 'welcome', slot: i, name: look.name, color: look.body }); } });
+        R.slots.forEach((s, i) => { if (s && s.index !== i) { s.index = i; const look = PP.data.characters[(this.app.looks || [])[i] != null ? this.app.looks[i] : i]; if (s.cid) R.host.send(s.cid, { t: 'welcome', slot: i, name: look.name, color: look.body }); } });
       }
       this.players = R.slots.filter(Boolean).length;
       this.show(null);
@@ -5624,8 +5777,29 @@ var qrcode = function() {
       document.activeElement && document.activeElement.blur();
       this.app.start(this.app.levelIndex, this.players);
     },
+    showVersus(r) {
+      setTimeout(() => {
+        const [a, b] = r.versus;
+        $('res-level').textContent = 'Versus · ' + r.level.name;
+        $('res-title').textContent = a.score === b.score ? 'Empate!' : a.score > b.score ? 'Time Vermelho venceu!' : 'Time Azul venceu!';
+        $('res-score').textContent = `${a.score} × ${b.score}`;
+        $('res-record').textContent = 'Vermelho: P1 e P3 · Azul: P2 e P4';
+        $('res-record').classList.remove('new');
+        $('res-delivered').textContent = `${a.delivered} × ${b.delivered}`;
+        $('res-failed').textContent = `${a.failed} × ${b.failed}`;
+        $('res-tips').textContent = '—'; $('res-combo').textContent = '—'; $('res-burnt').textContent = r.stats.burnt; $('res-fires').textContent = r.stats.fires || 0;
+        $('res-stars').hidden = true; $('res-secret').hidden = true; $('btn-next').hidden = true;
+        $('btn-menu').textContent = 'Menu';
+        this.app.audio.play('combo');
+        this.show('results');
+        this.resultsReady = true; $('btn-again').disabled = $('btn-menu').disabled = false; $('btn-again').focus();
+        PP.remote.changed();
+      }, this.app.test ? 0 : 1400);
+    },
     showPause(on) { this.show(on ? 'pause' : null); if (on) $('btn-resume').focus(); $('btn-quit').textContent = PP.remote.active ? 'Voltar à sala' : 'Voltar ao menu'; },
     showResults(r) {
+      if (r.versus) return this.showVersus(r);
+      $('res-stars').hidden = false;
       setTimeout(() => {
         const before = PP.data.levels.map((_, i) => this.unlocked(i));
         const save = PP.save.submit(r.level.id, r.players, r.score, r.stars, { combo: r.stats.maxCombo, delivered: r.stats.delivered });
@@ -5676,6 +5850,7 @@ var qrcode = function() {
     input: new PP.Input(),
     audio: new PP.Audio(),
     levelIndex: 0,
+    mode: 'campaign', arenaIndex: 0,
     session: null,
     preview: true,
   });
@@ -5683,7 +5858,7 @@ var qrcode = function() {
   app.renderer = new PP.Renderer(document.getElementById('game'));
 
   app.makeSession = (levelIndex, players, seed) => new PP.Session({
-    def: PP.data.levels[levelIndex], players, input: app.input, audio: app.audio,
+    def: app.mode === 'versus' ? PP.data.arenas[app.arenaIndex] : PP.data.levels[levelIndex], players, looks: app.looks, input: app.input, audio: app.audio,
     seed: seed != null ? seed : (Date.now() & 0xffffff),
     onEnd: (r) => { app.input.capture = false; PP.UI.showResults(r); },
   });
@@ -5713,6 +5888,12 @@ var qrcode = function() {
     } else if (s) s.updateFx(dt);
     app.input.endFrame();
   };
+  // Música: toca durante a partida, para na pausa e no fim.
+  setInterval(() => {
+    const s = app.session;
+    if (s && !app.preview && !s.paused && s.state !== 'ended') app.audio.music(s.def.world, s.state === 'playing' && s.timeLeft < 30);
+    else app.audio.stopMusic();
+  }, 250);
   app.render = () => { if (app.session) app.renderer.draw(app.session, app.preview); };
   // Usado pelos testes automatizados: avança o jogo em passos fixos.
   app.advance = (sec) => { const n = Math.round(sec * 60); for (let i = 0; i < n; i++) app.step(1 / 60); app.render(); };

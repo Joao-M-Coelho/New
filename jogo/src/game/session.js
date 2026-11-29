@@ -3,11 +3,11 @@
 (function () {
   const PP = (window.PP = window.PP || {});
   class Session {
-    constructor({ def, players, input, audio, seed = 1, onEnd = () => {} }) {
+    constructor({ def, players, input, audio, seed = 1, onEnd = () => {}, looks }) {
       this.def = def; this.input = input; this.audio = audio; this.onEnd = onEnd;
       this.rng = PP.util.rng(seed);
       this.kitchen = new PP.Kitchen(def);
-      this.players = def.spawns.slice(0, players).map((sp, i) => new PP.Player(i, sp[0], sp[1], PP.data.characters[i]));
+      this.players = def.spawns.slice(0, players).map((sp, i) => new PP.Player(i, sp[0], sp[1], PP.data.characters[(looks && looks[i]) != null ? looks[i] : i]));
       this.orders = new PP.Orders(this, def, players);
       // Versus: dois times (P1+P3 contra P2+P4), cada um com seus pedidos (mesma sequência) e pontos.
       if (def.versus) {
