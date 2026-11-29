@@ -41,7 +41,11 @@
   .level .tag { font: 800 13px var(--display); color: #fff; background: var(--tomato); border-radius: 8px; padding: 2px 8px; justify-self: start; letter-spacing: .05em; }
   .level h3 { font-size: 24px; }
   .level .tag.new { background: #d9431f; }
-  .levels { display: flex; flex-wrap: wrap; gap: 8px; }
+  .levels { display: grid; gap: 6px; max-height: 34vh; overflow-y: auto; padding: 2px; }
+  .world { font: 800 14px var(--display); color: var(--ink); letter-spacing: .04em; text-transform: uppercase; margin-top: 4px; }
+  .world span { color: var(--muted); }
+  .world-row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .levels button.secret:not([disabled]) { background: #3f2a5c; color: #fff; box-shadow: 0 4px 0 #24163a; }
   .levels button { display: grid; gap: 0; padding: 8px 14px; min-width: 92px; text-align: left; font-size: 17px; }
   .levels button small { font: 700 12px var(--body); letter-spacing: .04em; opacity: .8; }
   .levels button[disabled] { opacity: .45; }
@@ -174,6 +178,7 @@
     </div>
     <div class="big" id="res-score">0</div>
     <div class="record" id="res-record"></div>
+    <div class="warn" id="res-secret" hidden></div>
     <dl class="stats">
       <dt>Pedidos entregues</dt><dd id="res-delivered">0</dd>
       <dt>Pedidos perdidos</dt><dd id="res-failed">0</dd>
@@ -197,6 +202,7 @@
 <script src="src/data/ingredients.js"></script>
 <script src="src/data/recipes.js"></script>
 <script src="src/data/characters.js"></script>
+<script src="src/data/worlds.js"></script>
 <script src="src/data/levels.js"></script>
 <script src="src/core/input.js"></script>
 <script src="src/core/audio.js"></script>
@@ -206,6 +212,7 @@
 <script src="src/game/player.js"></script>
 <script src="src/game/interaction.js"></script>
 <script src="src/game/stations.js"></script>
+<script src="src/game/dynamic.js"></script>
 <script src="src/game/orders.js"></script>
 <script src="src/game/session.js"></script>
 <script src="src/net/transport.js"></script>

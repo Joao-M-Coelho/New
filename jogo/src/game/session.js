@@ -16,6 +16,7 @@
       this.returns = []; this.fx = []; this.floaters = []; this.banners = [];
       this.lastTick = Math.ceil(def.duration);
       this.result = null; this.burning = 0;
+      PP.dynamic.init(this);
     }
     // ---- feedback ----
     sfx(n) { if (this.audio) this.audio.play(n); if (PP.remote && !this.preview) PP.remote.feel(n, this.actor); }
@@ -34,6 +35,17 @@
     confetti(x, y) {
       const cols = ['#ffe066', '#5fe0a8', '#ff6b6b', '#6cc4ff', '#ffffff'];
       for (let i = 0; i < 18; i++) { const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.2; const sp = 2 + Math.random() * 3; this.particle({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, g: 7, life: 0.9, max: 0.9, color: cols[i % cols.length], size: 0.07, kind: 'dot' }); }
+    }
+    // Portais: entrar no centro de um leva ao par; só reativa depois de sair dele.
+    portal(p) {
+      const t = this.kitchen.tile(Math.floor(p.x), Math.floor(p.y));
+      if (p.portalLock && t !== p.portalLock) p.portalLock = null;
+      if (!t || !t.pair || p.portalLock || t.type !== 'floor') return;
+      if (Math.hypot(p.x - (t.x + 0.5), p.y - (t.y + 0.5)) > 0.35) return;
+      const o = t.pair;
+      this.puff(p.x, p.y, '#b9a6ff', 8);
+      p.x = o.x + 0.5; p.y = o.y + 0.5; p.portalLock = o;
+      this.puff(p.x, p.y, '#b9a6ff', 8); this.sfx('portal');
     }
     queueReturn() { this.returns.push(this.def.plateReturnDelay); }
 
@@ -59,6 +71,7 @@
       for (let i = 0; i < n; i++) this.players[i].update(dt, inputs[i], this);
       for (const p of this.players) PP.physics.walls(p, this.kitchen);
       PP.physics.players(this.players, this.kitchen, this);
+      for (const p of this.players) this.portal(p);
       const busy = new Set();
       for (let i = 0; i < n; i++) {
         const p = this.players[i];
@@ -67,6 +80,7 @@
         if (inputs[i].use) PP.interaction.use(p, this, dt, busy); else p.working = null;
         this.actor = null;
       }
+      PP.dynamic.update(this, dt);
       PP.stations.update(this, dt);
       this.orders.update(dt);
       if (this.timeLeft <= 0) this.end();

@@ -53,7 +53,9 @@
     draw(s, preview) {
       const ctx = this.ctx, k = s.kitchen;
       this.layout(k);
-      ctx.fillStyle = C.bg; ctx.fillRect(0, 0, this.W, this.H);
+      const w = PP.data.worlds && PP.data.worlds[s.def.world];
+      this.theme = (w && w.theme) || {};
+      ctx.fillStyle = this.theme.bg || C.bg; ctx.fillRect(0, 0, this.W, this.H);
       ctx.save();
       if (s.shake > 0) ctx.translate((Math.random() - 0.5) * 6 * s.shake, (Math.random() - 0.5) * 6 * s.shake);
       this.room(k);
@@ -83,14 +85,20 @@
       const ctx = this.ctx, T = this.T;
       const x0 = this.X(0), y0 = this.Y(0), w = k.w * T, h = k.h * T;
       // Parede do fundo com azulejos.
-      ctx.fillStyle = C.wall; rr(ctx, x0 - T * 0.3, y0 - T * 0.95, w + T * 0.6, h + T * 1.25, T * 0.25); ctx.fill();
-      ctx.fillStyle = C.wallTile;
+      const th = this.theme || {};
+      ctx.fillStyle = th.wall || C.wall; rr(ctx, x0 - T * 0.3, y0 - T * 0.95, w + T * 0.6, h + T * 1.25, T * 0.25); ctx.fill();
+      ctx.fillStyle = th.wallTile || C.wallTile;
       for (let i = 0; i < k.w * 2; i++) ctx.fillRect(x0 + i * T / 2 + 2, y0 - T * 0.85, T / 2 - 4, T * 0.22);
       ctx.fillStyle = C.wallTrim; ctx.fillRect(x0 - T * 0.3, y0 - T * 0.5, w + T * 0.6, T * 0.08);
       // Piso quadriculado.
       for (let y = 0; y < k.h; y++) for (let x = 0; x < k.w; x++) {
-        ctx.fillStyle = (x + y) % 2 ? C.floorA : C.floorB;
+        const t = k.tiles[y][x];
+        ctx.fillStyle = (x + y) % 2 ? th.floorA || C.floorA : th.floorB || C.floorB;
+        if (t.ice) ctx.fillStyle = (x + y) % 2 ? '#d7ecf8' : '#c6e3f3';
         ctx.fillRect(this.X(x), this.Y(y), T + 0.5, T + 0.5);
+        if (t.ice) { ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(this.X(x) + T * 0.2, this.Y(y) + T * 0.7); ctx.lineTo(this.X(x) + T * 0.45, this.Y(y) + T * 0.45); ctx.stroke(); }
+        if (t.portal && t.type === 'floor') this.portal(t, this.s || null);
+        if (t.warn && t.type === 'floor') { ctx.fillStyle = `rgba(255,190,40,${0.25 + 0.25 * Math.sin(performance.now() / 90)})`; ctx.fillRect(this.X(x), this.Y(y), T, T); }
       }
     }
 
@@ -101,7 +109,7 @@
       // Lateral e tampo.
       ctx.fillStyle = t.type === 'pass' ? '#39434d' : C.front; ctx.fillRect(x, y + T, T, d);
       ctx.fillStyle = C.frontDark; ctx.fillRect(x, y + T + d - 3, T, 3);
-      if (t.type === 'void') { this.voidTile(t, x, y + d, s); return; }
+      if (t.type === 'void') { this.voidTile(t, x, y + d, s); if (t.warn) { ctx.fillStyle = `rgba(255,190,40,${0.25 + 0.25 * Math.sin(s.elapsed * 11)})`; ctx.fillRect(x, y + d, T, T); } return; }
       const topCol = { stove: C.steel, fryer: C.steel, oven: '#a5553a', pass: '#4c5a67', sink: C.steel, trash: '#9aa3ad' }[t.type] || C.top;
       ctx.fillStyle = topCol; ctx.fillRect(x, y, T, T);
       ctx.fillStyle = 'rgba(0,0,0,0.12)'; ctx.fillRect(x, y + T - 2, T, 2);
@@ -125,6 +133,19 @@
           const on = t.item && t.item.kind === 'container' && t.item.contents.length && !t.item.burnt;
           circle(ctx, cx, cy, T * 0.3, C.burner);
           circle(ctx, cx, cy, T * 0.24, null, on ? `rgba(255,${120 + Math.floor(Math.sin(s.elapsed * 12) * 30)},40,0.95)` : '#4a4e57', T * 0.05);
+          break;
+        }
+        case 'belt': {
+          ctx.fillStyle = '#3d454e'; ctx.fillRect(x + T * 0.04, y + T * 0.08, T * 0.92, T * 0.84);
+          const [dx, dy] = PP.dynamic.DIR[t.dir];
+          ctx.save(); ctx.beginPath(); ctx.rect(x + T * 0.04, y + T * 0.08, T * 0.92, T * 0.84); ctx.clip();
+          ctx.strokeStyle = '#6b7682'; ctx.lineWidth = 3;
+          const off = ((s.elapsed / (s.def.beltStep || 0.9)) % 1) * T * 0.34;
+          for (let i = -1; i < 4; i++) {
+            const o = i * T * 0.34 + off, mx = cx + dx * (o - T * 0.5), my = cy + dy * (o - T * 0.5);
+            ctx.beginPath(); ctx.moveTo(mx - dy * T * 0.3 - dx * T * 0.1, my - dx * T * 0.3 - dy * T * 0.1); ctx.lineTo(mx, my); ctx.lineTo(mx + dy * T * 0.3 - dx * T * 0.1, my + dx * T * 0.3 - dy * T * 0.1); ctx.stroke();
+          }
+          ctx.restore();
           break;
         }
         case 'fryer': {
@@ -179,7 +200,11 @@
           ctx.beginPath(); ctx.moveTo(cx - T * 0.1, cy - T * 0.1); ctx.lineTo(cx + T * 0.1, cy + T * 0.1); ctx.moveTo(cx + T * 0.1, cy - T * 0.1); ctx.lineTo(cx - T * 0.1, cy + T * 0.1); ctx.stroke();
           break;
       }
-      if (t.item) this.item(t.item, cx, cy - T * 0.04, T, s, overlays, true);
+      if (t.warn) { ctx.fillStyle = `rgba(255,190,40,${0.25 + 0.25 * Math.sin(s.elapsed * 11)})`; ctx.fillRect(x, y, T, T); }
+      if (t.item) {
+        const sl = t.slide && t.from ? t.slide : 0;
+        this.item(t.item, cx + (sl ? t.from[0] * sl * T : 0), cy - T * 0.04 + (sl ? t.from[1] * sl * T : 0), T, s, overlays, true);
+      }
       if (t.fire) overlays.push(() => this.flames(cx, y + T * 0.75, T, s, t));
       if (hl) {
         const pulse = 0.6 + Math.sin(s.elapsed * 8) * 0.25;
@@ -219,9 +244,20 @@
       ctx.strokeStyle = '#2b2b2b'; ctx.lineWidth = Math.max(2, T * 0.04); ctx.beginPath();
       ctx.moveTo(cx, cy - T * 0.27); ctx.quadraticCurveTo(cx + T * 0.2, cy - T * 0.3, cx + T * 0.17, cy - T * 0.1); ctx.stroke();
     }
+    portal(t) {
+      const ctx = this.ctx, T = this.T, cx = this.X(t.x) + T / 2, cy = this.Y(t.y) + T / 2, a = performance.now() / 400;
+      const col = { a: '#7b5cff', b: '#ff5ca8', c: '#3ccf9e', d: '#ffb13c' }[t.portal];
+      for (let i = 3; i >= 1; i--) { ctx.globalAlpha = 0.25 * i; ellipse(ctx, cx, cy, T * 0.14 * i, T * 0.1 * i, col); }
+      ctx.globalAlpha = 1; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(cx, cy, T * 0.38, T * 0.28, a, 0.3, 2.2); ctx.stroke();
+    }
     voidTile(t, x, y, s) {
       const ctx = this.ctx, T = this.T, th = this.theme || {};
       ctx.fillStyle = th.void || '#14212c'; ctx.fillRect(x, y, T + 0.5, T + 0.5);
+      if (th.road) {
+        ctx.fillStyle = 'rgba(255,220,90,0.7)';
+        const o = (s.elapsed * T * 2) % T;
+        ctx.fillRect(x + o - T * 0.2, y + T * 0.46, T * 0.35, T * 0.08);
+      }
       if (th.water) {
         ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.lineWidth = 2;
         const o = Math.sin(s.elapsed * 2 + t.x) * T * 0.06;

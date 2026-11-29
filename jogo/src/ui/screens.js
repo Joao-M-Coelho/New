@@ -58,25 +58,37 @@
       this.updateRecord();
     },
     // Fase N libera quando a anterior tem pelo menos 1 estrela (com qualquer nº de jogadores).
+    // Normal: libera com 1 estrela na fase normal anterior. Secreta: condição própria (secret.from/need/value).
     unlocked(i) {
-      if (i === 0) return true;
-      const prev = PP.save.data.levels[PP.data.levels[i - 1].id] || {};
-      return Object.values(prev).some((r) => r.stars >= 1);
+      if (this.app.test && this.app.unlockAll) return true;
+      const L = PP.data.levels, lv = L[i];
+      if (lv.secret) return PP.save.bestOf(lv.secret.from, lv.secret.need) >= lv.secret.value;
+      for (let j = i - 1; j >= 0; j--) if (!L[j].secret) return PP.save.bestOf(L[j].id, 'stars') >= 1;
+      return true;
     },
     bestStars(i) { const lv = PP.save.data.levels[PP.data.levels[i].id] || {}; return Math.max(0, ...Object.values(lv).map((r) => r.stars)); },
     renderLevels() {
       const list = $('level-list');
       list.innerHTML = '';
+      let world = null, row = null;
       PP.data.levels.forEach((lv, i) => {
+        if (lv.world !== world) {
+          world = lv.world;
+          const h = document.createElement('div'); h.className = 'world';
+          h.innerHTML = `<b>Mundo ${world}</b> <span>${(PP.data.worlds[world] || {}).name || ''}</span>`;
+          list.appendChild(h);
+          row = document.createElement('div'); row.className = 'world-row'; list.appendChild(row);
+        }
         const b = document.createElement('button');
         const open = this.unlocked(i), st = this.bestStars(i);
         b.id = 'lvl-' + lv.id;
         b.disabled = !open;
+        if (lv.secret) b.classList.add('secret');
         b.setAttribute('aria-pressed', String(i === this.app.levelIndex));
-        b.innerHTML = `<span>${lv.id}</span><small>${open ? '★'.repeat(st) + '☆'.repeat(3 - st) : 'Bloqueada'}</small>`;
-        b.title = open ? lv.name : 'Ganhe 1 estrela na fase anterior';
+        b.innerHTML = `<span>${lv.secret ? '★ ' + lv.id : lv.id}</span><small>${open ? '★'.repeat(st) + '☆'.repeat(3 - st) : lv.secret ? 'Secreta' : 'Bloqueada'}</small>`;
+        b.title = open ? lv.name : lv.secret ? lv.secret.text : 'Ganhe 1 estrela na fase anterior';
         b.addEventListener('click', () => { this.app.levelIndex = i; this.renderLevels(); this.updateRecord(); this.app.toMenu(); });
-        list.appendChild(b);
+        row.appendChild(b);
       });
       const def = PP.data.levels[this.app.levelIndex];
       $('level-tag').textContent = 'FASE ' + def.id;
@@ -187,7 +199,12 @@
     showPause(on) { this.show(on ? 'pause' : null); if (on) $('btn-resume').focus(); $('btn-quit').textContent = PP.remote.active ? 'Voltar à sala' : 'Voltar ao menu'; },
     showResults(r) {
       setTimeout(() => {
-        const save = PP.save.submit(r.level.id, r.players, r.score, r.stars);
+        const before = PP.data.levels.map((_, i) => this.unlocked(i));
+        const save = PP.save.submit(r.level.id, r.players, r.score, r.stars, { combo: r.stats.maxCombo, delivered: r.stats.delivered });
+        const opened = PP.data.levels.filter((lv, i) => !before[i] && this.unlocked(i));
+        const secret = opened.find((lv) => lv.secret);
+        $('res-secret').hidden = !secret;
+        if (secret) { $('res-secret').textContent = `Fase secreta desbloqueada: ${secret.id} · ${secret.name}!`; setTimeout(() => this.app.audio.play('combo'), 1200); }
         $('res-level').textContent = `${r.level.id} · ${r.level.name}`;
         $('res-score').textContent = r.score;
         $('res-delivered').textContent = r.stats.delivered;

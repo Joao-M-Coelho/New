@@ -21,7 +21,9 @@
       if (this.dashT > 0) {
         this.dashT -= dt;
       } else {
-        const a = Math.min(1, (moving ? P.accel : P.decel) * dt);
+        const here = session.kitchen.tile(Math.floor(this.x), Math.floor(this.y));
+        const ice = here && here.ice;
+        const a = Math.min(1, (moving ? (ice ? P.iceAccel : P.accel) : (ice ? P.iceDecel : P.decel)) * dt);
         this.vx += (mx * P.speed - this.vx) * a;
         this.vy += (my * P.speed - this.vy) * a;
       }

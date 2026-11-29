@@ -11,7 +11,7 @@
   const LEGEND = {
     '#': 'counter', '.': 'floor', '=': 'floor', T: 'crate', O: 'crate', M: 'crate', E: 'counter', Y: 'counter', C: 'board',
     S: 'stove', K: 'stove', H: 'stove', F: 'fryer', V: 'oven', P: 'pass', R: 'return', W: 'sink', D: 'rack', X: 'trash', '~': 'void',
-    a: 'floor', b: 'floor', c: 'floor', d: 'floor',
+    a: 'floor', b: 'floor', c: 'floor', d: 'floor', '>': 'belt', '<': 'belt', '^': 'belt', v: 'belt',
   };
   const CRATE = { T: 'tomato', O: 'onion', M: 'mushroom' };
   const STATIONS = ['stove', 'fryer', 'oven'];
@@ -45,6 +45,7 @@
           if (type === 'sink') { t.dirty = 0; t.wash = 0; }
           if (type === 'rack') t.clean = 0;
           if (dyn[ch]) t.dyn = ch;
+          if (type === 'belt') t.dir = ch;
           row.push(t);
           (this.byType[type] = this.byType[type] || []).push(t);
         }

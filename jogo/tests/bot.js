@@ -58,7 +58,7 @@
       if (st.go) {
         const { D, prev } = this.bfs();
         const stand = this.standFor(st.go, D);
-        if (!stand || D[stand.y][stand.x] === Infinity) { st.wait = (st.wait || 0) + 1; return st.wait > 120; }
+        if (!stand || D[stand.y][stand.x] === Infinity) return false; // ponte fechada: espera
         let c = [stand.x, stand.y], path = [];
         const sx = Math.floor(p.x), sy = Math.floor(p.y);
         while (c && !(c[0] === sx && c[1] === sy)) { path.unshift(c); c = prev[c[0] + ',' + c[1]]; }
@@ -122,7 +122,7 @@
       // ---- algo na mão ----
       if (h) {
         if (h.kind === 'extinguisher') {
-          if (fires.length) { const f = this.near(fires); return [this.go(f), { face: f, n: 0 }, { useUntil: () => !f.fire }]; }
+          if (fires.length) { const f = this.near(fires); if (f) return [this.go(f), { face: f, n: 0 }, { useUntil: () => !f.fire }]; if (fires.some((x) => x.dyn || true)) return [{ wait: 30 }]; }
           return this.act(this.near(all.filter((t) => t.type === 'counter' && !t.item && !t.fire && !t.stage)));
         }
         if (h.kind === 'plate') {
@@ -141,7 +141,10 @@
         }
         if (h.kind === 'ingredient') {
           const ok = (t) => t && t.item && ((t.item.kind === 'plate' && I.canAddPart(t.item, I.key(h))) || (t.item.kind === 'container' && I.canAccept(t.item, h)));
-          if (this.dest && ok(this.dest)) return this.act(this.dest);
+          if (this.dest && ok(this.dest)) {
+            if (this.reach(this.dest) === Infinity) { const belt = this.near(k.of('belt').filter((b) => !b.item)); if (belt) return this.act(belt); }
+            return this.act(this.dest);
+          }
           const alt = this.near(all.filter((t) => t.stage && ok(t)));
           if (alt) { this.dest = alt; return this.act(alt); }
           if (h.state === 'whole' && PP.data.ingredients[h.type].chop && this.dest) { const b = this.near(k.of('board').filter((x) => !x.item)); if (b) return this.act(b); }
@@ -248,7 +251,26 @@
     // Busca ingrediente na caixa, corta se preciso e leva ao destino.
     fetch(type, state, dest, onStart, onDone, preCounted) {
       const k = this.s.kitchen;
+      // destino do outro lado (ponte aberta): manda pela esteira
+      const beltTo = () => {
+        if (this.reach(dest) < Infinity) return dest;
+        const belt = this.near(k.of('belt').filter((b) => !b.item));
+        return belt || dest;
+      };
+      // ingrediente solto num balcão/esteira serve antes de ir à caixa
+      const loose = k.all().filter((t) => (t.type === 'counter' || t.type === 'belt') && !t.stage && !t.claim && t.item && t.item.kind === 'ingredient' && t.item.type === type && (t.item.state === state || (state === 'chopped' && t.item.state === 'whole')) && this.reach(t) < Infinity)
+        .sort((a, b) => this.reach(a) - this.reach(b))[0];
       const crate = this.near(k.of('crate').filter((c) => c.ingredient === type && !c.fire));
+      if (loose && (!crate || this.reach(loose) <= this.reach(crate) + 2)) {
+        if (onStart) onStart();
+        loose.claim = this;
+        const fin = { wait: 0, then: () => { if (onDone) onDone(); } };
+        const take = [...this.act(loose), { wait: 0, then: () => { loose.claim = null; } }];
+        if (loose.item.state === state) { this.dest = dest; return [...take, ...this.act(beltTo()), fin]; }
+        const board = this.near(k.of('board').filter((b) => !b.item && (!b.claim || b.claim === this) && !b.fire));
+        if (board) { board.claim = this; this.dest = dest; return [...take, ...this.act(board), { useUntil: () => board.item && board.item.state === 'chopped' }, { pick: true, then: () => { board.claim = null; } }, ...this.act(beltTo()), fin]; }
+        loose.claim = null; if (onDone) onDone(); return null;
+      }
       if (!crate) { if (onDone && preCounted) onDone(); return null; }
       if (onStart) onStart();
       const finish = { wait: 0, then: () => { if (onDone) onDone(); } };
@@ -258,10 +280,10 @@
         board.claim = this;
         this.dest = dest;
         return [...this.act(crate), ...this.act(board), { useUntil: () => board.item && board.item.state === 'chopped' },
-          { pick: true, then: () => { board.claim = null; } }, ...this.act(dest), finish];
+          { pick: true, then: () => { board.claim = null; } }, { wait: 0, then: () => { const d = beltTo(); if (d !== dest) this.plan.splice(1, 3, ...this.act(d)); } }, ...this.act(dest), finish];
       }
       this.dest = dest;
-      return [...this.act(crate), ...this.act(dest), finish];
+      return [...this.act(crate), { wait: 0, then: () => { const d = beltTo(); if (d !== dest) this.plan.splice(1, 3, ...this.act(d)); } }, ...this.act(dest), finish];
     }
   }
   window.TestBot = Bot;

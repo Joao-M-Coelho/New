@@ -24,12 +24,17 @@
       return this.data;
     },
     store() { try { localStorage.setItem(KEY, JSON.stringify(this.data)); } catch (e) { /* sem armazenamento: segue sem salvar */ } },
+    // Melhor valor de um campo em qualquer número de jogadores.
+    bestOf(levelId, field) { return Math.max(0, ...Object.values(this.data.levels[levelId] || {}).map((r) => r[field] || 0)); },
     record(levelId, players) { return (this.data.levels[levelId] || {})[players] || { best: 0, stars: 0 }; },
-    submit(levelId, players, score, stars) {
+    submit(levelId, players, score, stars, extra = {}) {
       const lv = (this.data.levels[levelId] = this.data.levels[levelId] || {});
       const prev = lv[players] || { best: 0, stars: 0 };
       const isRecord = score > prev.best;
-      lv[players] = { best: Math.max(prev.best, score), stars: Math.max(prev.stars, stars) };
+      lv[players] = {
+        best: Math.max(prev.best, score), stars: Math.max(prev.stars, stars),
+        combo: Math.max(prev.combo || 0, extra.combo || 0), delivered: Math.max(prev.delivered || 0, extra.delivered || 0),
+      };
       this.store();
       return { isRecord, previous: prev.best };
     },

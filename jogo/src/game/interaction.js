@@ -27,7 +27,7 @@
     accepts(t, h) {
       if (t.type === 'board') return h.kind === 'ingredient';
       if (STATIONS.includes(t.type)) return h.kind === 'container' && I().def(h).station === t.type;
-      return t.type === 'counter';
+      return t.type === 'counter' || t.type === 'belt';
     },
 
     pick(p, s) {
@@ -40,7 +40,7 @@
           if (!h) { p.held = items.ingredient(t.ingredient); s.sfx('pick'); return; }
           if (h.kind === 'plate') return X.plateTake(p, s, t, items.ingredient(t.ingredient)); // monta direto da caixa
           return s.denyTile(t, 'Mãos ocupadas');
-        case 'counter': case 'board': case 'stove': case 'fryer': case 'oven':
+        case 'counter': case 'belt': case 'board': case 'stove': case 'fryer': case 'oven':
           return X.storage(p, t, s);
         case 'pass':
           if (!h) return;
