@@ -44,7 +44,7 @@
     }
     openPeer() {
       this.peer = new window.Peer(PREFIX + this.code, this.cfg.peer);
-      this.peer.on('open', () => this.readyOnce());
+      this.peer.on('open', () => { this.readyOnce(); this.status(); });
       this.peer.on('connection', (conn) => {
         conn.on('open', () => this.conns.set(conn.peer, conn));
         conn.on('data', (d) => this.h.onMessage(conn.peer, d));
@@ -54,27 +54,40 @@
       this.peer.on('disconnected', () => { try { this.peer.reconnect(); } catch (e) { /* tenta de novo no próximo erro */ } });
       this.peer.on('error', (e) => {
         if (e.type === 'peer-unavailable') return;
-        this.failed('peerFailed', Host.explain(e));
+        this.failed('peerFailed', Host.explain(e)); this.status();
       });
     }
+    // Reserva: conecta a todos os servidores de mensagens ao mesmo tempo e responde
+    // pelo servidor por onde cada celular falou.
     openRelay() {
       const T = TOPIC(this.code);
-      this.seen = new Map();
-      this.mq = new PP.Mqtt({
-        onOpen: () => this.readyOnce(),
-        onError: (msg) => this.failed('relayFailed', msg),
-        onMessage: (topic, m) => {
-          if (!m || !m.from) return;
-          const cid = 'r:' + m.from;
-          if (m.bye) { this.seen.delete(cid); this.conns.delete(cid); return this.h.onLeave(cid); }
-          this.conns.set(cid, true); this.seen.set(cid, Date.now());
-          this.h.onMessage(cid, m.d);
-        },
+      this.seen = new Map(); this.mqs = [];
+      this.relayStatus = PP.Mqtt.brokers().map(() => 'conectando');
+      PP.Mqtt.brokers().forEach((url, bi) => {
+        const mq = new PP.Mqtt({
+          onOpen: () => { this.relayStatus[bi] = 'ok'; this.readyOnce(); this.status(); },
+          onFail: () => { this.relayStatus[bi] = 'falhou'; this.status(); if (this.relayStatus.every((x) => x === 'falhou')) this.failed('relayFailed', 'Nenhum servidor de mensagens respondeu. Verifique a internet da TV.'); },
+          onClose: () => { this.relayStatus[bi] = 'caiu'; this.status(); },
+          onMessage: (topic, m) => {
+            if (!m || !m.from) return;
+            const cid = 'r' + bi + ':' + m.from;
+            if (m.bye) { this.seen.delete(cid); this.conns.delete(cid); return this.h.onLeave(cid); }
+            this.conns.set(cid, true); this.seen.set(cid, Date.now());
+            this.h.onMessage(cid, m.d);
+          },
+        });
+        mq.subscribe(T + '/h');
+        mq.connect(url);
+        this.mqs.push(mq);
       });
-      this.mq.subscribe(T + '/h');
-      this.mq.connect();
       // Pela reserva não há aviso de desconexão: celular calado por 8 s conta como saída.
       this.watch = setInterval(() => { const now = Date.now(); for (const [cid, t] of this.seen) if (now - t > 8000) { this.seen.delete(cid); this.conns.delete(cid); this.h.onLeave(cid); } }, 2000);
+    }
+    status() {
+      if (!this.h.onStatus) return;
+      const direct = this.relayOnly ? 'sem suporte nesta TV' : this.peerFailed ? 'falhou' : this.ready && this.peer && this.peer.open ? 'ok' : 'conectando';
+      const ok = (this.relayStatus || []).filter((x) => x === 'ok').length;
+      this.h.onStatus(`Conexão direta: ${direct} · servidores de mensagens: ${ok} de ${(this.relayStatus || []).length}`);
     }
     openLocal() {
       this.ch = new BroadcastChannel('pp-room-' + this.code);
@@ -89,12 +102,13 @@
     }
     send(connId, msg) {
       if (this.ch) return this.ch.postMessage({ to: connId, d: msg });
-      if (String(connId).startsWith('r:')) return this.mq && this.mq.publish(TOPIC(this.code) + '/c/' + connId.slice(2), { d: msg });
+      const r = /^r(\d+):(.*)$/.exec(String(connId));
+      if (r) { const mq = this.mqs && this.mqs[+r[1]]; return mq && mq.publish(TOPIC(this.code) + '/c/' + r[2], { d: msg }); }
       const c = this.conns.get(connId);
       if (c && c.open) { try { c.send(msg); } catch (e) { /* conexão caiu */ } }
     }
     close() {
-      try { if (this.ch) this.ch.close(); if (this.peer) this.peer.destroy(); if (this.mq) this.mq.close(); clearInterval(this.watch); } catch (e) { /* já fechado */ }
+      try { if (this.ch) this.ch.close(); if (this.peer) this.peer.destroy(); (this.mqs || []).forEach((m) => m.close()); clearInterval(this.watch); } catch (e) { /* já fechado */ }
       this.conns.clear();
     }
     static explain(e) {
@@ -139,16 +153,21 @@
     }
     relay() {
       if (this.mq) return;
-      this.via = 'servidor';
-      const T = TOPIC(this.code);
-      this.mq = new PP.Mqtt({
-        onOpen: () => { this.isOpen = true; this.h.onOpen(); },
-        onError: (msg) => this.h.onError(msg),
-        onClose: () => this.h.onClose(),
-        onMessage: (topic, m) => { if (m && m.d) this.h.onMessage(m.d); },
-      });
-      this.mq.subscribe(T + '/c/' + this.id);
-      this.mq.connect();
+      const T = TOPIC(this.code), list = PP.Mqtt.brokers();
+      const tryAt = (i) => {
+        if (i >= list.length) { this.mq = null; return this.h.onError('Nenhum servidor de mensagens respondeu. Verifique a internet do celular.'); }
+        this.via = 'servidor ' + (i + 1);
+        if (this.h.onVia) this.h.onVia(`Conectando pelo servidor ${i + 1} de ${list.length}...`);
+        this.mq = new PP.Mqtt({
+          onOpen: () => { this.isOpen = true; this.h.onOpen(); },
+          onFail: () => tryAt(i + 1),
+          onClose: () => this.h.onClose(),
+          onMessage: (topic, m) => { if (m && m.d) this.h.onMessage(m.d); },
+        });
+        this.mq.subscribe(T + '/c/' + this.id);
+        this.mq.connect(list[i]);
+      };
+      tryAt(0);
     }
     post(m) { if (this.ch && !this.closed) { try { this.ch.postMessage(m); } catch (e) { /* canal fechado */ } } }
     send(msg) {

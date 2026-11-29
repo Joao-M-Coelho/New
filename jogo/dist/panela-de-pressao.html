@@ -94,6 +94,7 @@
   .url { font: 700 12px var(--body); color: var(--muted); word-break: break-all; max-width: 260px; text-align: center; }
   .look { display: flex; gap: 6px; align-items: center; font-size: 15px; padding: 8px 12px; }
   .look i { width: 18px; height: 18px; border-radius: 50%; display: inline-block; border: 2px solid rgba(0,0,0,.15); }
+  #tv-status { white-space: pre-line; }
   .slots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .slot { display: flex; gap: 10px; align-items: center; border: 2px dashed var(--line); border-radius: 14px; padding: 10px 12px; min-height: 56px; }
   .slot.on { border-style: solid; background: #fff; }
@@ -7087,43 +7088,41 @@ var __spreadValues = (a, b) => {
       this.pid = 1;
       this.open = false;
     }
-    brokers() {
-      const q = new URLSearchParams(location.search).get("mqtt");
-      return q ? [q] : BROKERS;
-    }
-    connect(i = 0) {
-      const list = this.brokers();
-      if (i >= list.length) return this.h.onError && this.h.onError("N\xE3o foi poss\xEDvel falar com o servidor de mensagens.");
-      let ws;
+    // Uma tentativa num servidor. Falha (recusa, certificado, tempo esgotado) chama onFail.
+    connect(url) {
+      this.url = url;
+      let ws, settled = false;
+      const fail = (why) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        try {
+          ws && ws.close();
+        } catch (e) {
+        }
+        if (this.h.onFail) this.h.onFail(why);
+      };
+      const timer = setTimeout(() => fail("tempo esgotado"), 6e3);
       try {
-        ws = new WebSocket(list[i], "mqtt");
+        ws = new WebSocket(url, "mqtt");
       } catch (e) {
-        return this.connect(i + 1);
+        return fail("n\xE3o abriu");
       }
       ws.binaryType = "arraybuffer";
       this.ws = ws;
-      const giveUp = setTimeout(() => {
-        if (!this.open) {
-          try {
-            ws.close();
-          } catch (e) {
-          }
-          this.connect(i + 1);
-        }
-      }, 5e3);
       ws.onopen = () => {
         const id = "pp" + Math.random().toString(36).slice(2, 12);
         ws.send(packet(16, [...str("MQTT"), 4, 2, 0, 60, ...str(id)]));
       };
       ws.onmessage = (ev) => this.data(new Uint8Array(ev.data), () => {
-        clearTimeout(giveUp);
+        settled = true;
+        clearTimeout(timer);
       });
       ws.onclose = () => {
-        clearTimeout(giveUp);
-        const was = this.open;
-        this.open = false;
         clearInterval(this.ping);
-        if (was && this.h.onClose) this.h.onClose();
+        if (!this.open) return fail("conex\xE3o recusada");
+        this.open = false;
+        if (this.h.onClose) this.h.onClose();
       };
       ws.onerror = () => {
       };
@@ -7145,7 +7144,13 @@ var __spreadValues = (a, b) => {
         const type = this.buf[0] & 240, body = this.buf.subarray(k, k + len);
         this.buf = this.buf.slice(k + len);
         if (type === 32) {
-          if (body[1] !== 0) return this.h.onError && this.h.onError("Servidor de mensagens recusou a conex\xE3o.");
+          if (body[1] !== 0) {
+            try {
+              this.ws.close();
+            } catch (e) {
+            }
+            return;
+          }
           this.open = true;
           onAck();
           this.ping = setInterval(() => this.raw(new Uint8Array([192, 0])), 3e4);
@@ -7189,6 +7194,11 @@ var __spreadValues = (a, b) => {
       }
     }
   }
+  Mqtt.brokers = () => {
+    const q = new URLSearchParams(location.search).get("mqtt");
+    return q ? q.split(",") : BROKERS;
+  };
+  Mqtt.label = (url) => (url.match(/\/\/([^.:/]+(?:\.[^.:/]+)?)/) || [])[1] || url;
   PP.Mqtt = Mqtt;
   PP.hasWebRTC = () => typeof window.RTCPeerConnection !== "undefined" || typeof window.webkitRTCPeerConnection !== "undefined";
 })();
@@ -7246,7 +7256,10 @@ var __spreadValues = (a, b) => {
     }
     openPeer() {
       this.peer = new window.Peer(PREFIX + this.code, this.cfg.peer);
-      this.peer.on("open", () => this.readyOnce());
+      this.peer.on("open", () => {
+        this.readyOnce();
+        this.status();
+      });
       this.peer.on("connection", (conn) => {
         conn.on("open", () => this.conns.set(conn.peer, conn));
         conn.on("data", (d) => this.h.onMessage(conn.peer, d));
@@ -7268,29 +7281,49 @@ var __spreadValues = (a, b) => {
       this.peer.on("error", (e) => {
         if (e.type === "peer-unavailable") return;
         this.failed("peerFailed", Host.explain(e));
+        this.status();
       });
     }
+    // Reserva: conecta a todos os servidores de mensagens ao mesmo tempo e responde
+    // pelo servidor por onde cada celular falou.
     openRelay() {
       const T = TOPIC(this.code);
       this.seen = /* @__PURE__ */ new Map();
-      this.mq = new PP.Mqtt({
-        onOpen: () => this.readyOnce(),
-        onError: (msg) => this.failed("relayFailed", msg),
-        onMessage: (topic, m) => {
-          if (!m || !m.from) return;
-          const cid = "r:" + m.from;
-          if (m.bye) {
-            this.seen.delete(cid);
-            this.conns.delete(cid);
-            return this.h.onLeave(cid);
+      this.mqs = [];
+      this.relayStatus = PP.Mqtt.brokers().map(() => "conectando");
+      PP.Mqtt.brokers().forEach((url, bi) => {
+        const mq = new PP.Mqtt({
+          onOpen: () => {
+            this.relayStatus[bi] = "ok";
+            this.readyOnce();
+            this.status();
+          },
+          onFail: () => {
+            this.relayStatus[bi] = "falhou";
+            this.status();
+            if (this.relayStatus.every((x) => x === "falhou")) this.failed("relayFailed", "Nenhum servidor de mensagens respondeu. Verifique a internet da TV.");
+          },
+          onClose: () => {
+            this.relayStatus[bi] = "caiu";
+            this.status();
+          },
+          onMessage: (topic, m) => {
+            if (!m || !m.from) return;
+            const cid = "r" + bi + ":" + m.from;
+            if (m.bye) {
+              this.seen.delete(cid);
+              this.conns.delete(cid);
+              return this.h.onLeave(cid);
+            }
+            this.conns.set(cid, true);
+            this.seen.set(cid, Date.now());
+            this.h.onMessage(cid, m.d);
           }
-          this.conns.set(cid, true);
-          this.seen.set(cid, Date.now());
-          this.h.onMessage(cid, m.d);
-        }
+        });
+        mq.subscribe(T + "/h");
+        mq.connect(url);
+        this.mqs.push(mq);
       });
-      this.mq.subscribe(T + "/h");
-      this.mq.connect();
       this.watch = setInterval(() => {
         const now = Date.now();
         for (const [cid, t] of this.seen) if (now - t > 8e3) {
@@ -7299,6 +7332,12 @@ var __spreadValues = (a, b) => {
           this.h.onLeave(cid);
         }
       }, 2e3);
+    }
+    status() {
+      if (!this.h.onStatus) return;
+      const direct = this.relayOnly ? "sem suporte nesta TV" : this.peerFailed ? "falhou" : this.ready && this.peer && this.peer.open ? "ok" : "conectando";
+      const ok = (this.relayStatus || []).filter((x) => x === "ok").length;
+      this.h.onStatus(`Conex\xE3o direta: ${direct} \xB7 servidores de mensagens: ${ok} de ${(this.relayStatus || []).length}`);
     }
     openLocal() {
       this.ch = new BroadcastChannel("pp-room-" + this.code);
@@ -7316,7 +7355,11 @@ var __spreadValues = (a, b) => {
     }
     send(connId, msg) {
       if (this.ch) return this.ch.postMessage({ to: connId, d: msg });
-      if (String(connId).startsWith("r:")) return this.mq && this.mq.publish(TOPIC(this.code) + "/c/" + connId.slice(2), { d: msg });
+      const r = /^r(\d+):(.*)$/.exec(String(connId));
+      if (r) {
+        const mq = this.mqs && this.mqs[+r[1]];
+        return mq && mq.publish(TOPIC(this.code) + "/c/" + r[2], { d: msg });
+      }
       const c = this.conns.get(connId);
       if (c && c.open) {
         try {
@@ -7329,7 +7372,7 @@ var __spreadValues = (a, b) => {
       try {
         if (this.ch) this.ch.close();
         if (this.peer) this.peer.destroy();
-        if (this.mq) this.mq.close();
+        (this.mqs || []).forEach((m) => m.close());
         clearInterval(this.watch);
       } catch (e) {
       }
@@ -7401,21 +7444,29 @@ var __spreadValues = (a, b) => {
     }
     relay() {
       if (this.mq) return;
-      this.via = "servidor";
-      const T = TOPIC(this.code);
-      this.mq = new PP.Mqtt({
-        onOpen: () => {
-          this.isOpen = true;
-          this.h.onOpen();
-        },
-        onError: (msg) => this.h.onError(msg),
-        onClose: () => this.h.onClose(),
-        onMessage: (topic, m) => {
-          if (m && m.d) this.h.onMessage(m.d);
+      const T = TOPIC(this.code), list = PP.Mqtt.brokers();
+      const tryAt = (i) => {
+        if (i >= list.length) {
+          this.mq = null;
+          return this.h.onError("Nenhum servidor de mensagens respondeu. Verifique a internet do celular.");
         }
-      });
-      this.mq.subscribe(T + "/c/" + this.id);
-      this.mq.connect();
+        this.via = "servidor " + (i + 1);
+        if (this.h.onVia) this.h.onVia(`Conectando pelo servidor ${i + 1} de ${list.length}...`);
+        this.mq = new PP.Mqtt({
+          onOpen: () => {
+            this.isOpen = true;
+            this.h.onOpen();
+          },
+          onFail: () => tryAt(i + 1),
+          onClose: () => this.h.onClose(),
+          onMessage: (topic, m) => {
+            if (m && m.d) this.h.onMessage(m.d);
+          }
+        });
+        this.mq.subscribe(T + "/c/" + this.id);
+        this.mq.connect(list[i]);
+      };
+      tryAt(0);
     }
     post(m) {
       if (this.ch && !this.closed) {
@@ -7508,7 +7559,11 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
           this.changed();
         },
         onMessage: (cid, m) => this.message(cid, m),
-        onLeave: (cid) => this.leave(cid)
+        onLeave: (cid) => this.leave(cid),
+        onStatus: (txt) => {
+          this.netStatus = txt;
+          this.changed();
+        }
       });
       this.host.open();
       this.changed();
@@ -9220,7 +9275,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
       $("tv-level").textContent = `Fase ${lv.id} \xB7 ${lv.name}  \xB7  metas \u2605 ${th[0]} \xB7 \u2605\u2605 ${th[1]} \xB7 \u2605\u2605\u2605 ${th[2]}`;
       let status = msg || "";
       if (!status) status = R.error ? R.error : !R.ready ? "Abrindo a sala..." : R.count() ? `${R.count()} ${R.count() > 1 ? "jogadores prontos" : "jogador pronto"}. Aperte Come\xE7ar na TV ou no celular.` : "Esperando celulares...";
-      $("tv-status").textContent = status;
+      $("tv-status").textContent = status + (R.netStatus ? "\n" + R.netStatus : "");
       $("btn-tv-start").disabled = !R.count();
     },
     // Navegação com o controle remoto da TV box (setas + OK) entre os botões visíveis.

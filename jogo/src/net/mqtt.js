@@ -11,21 +11,25 @@
 
   class Mqtt {
     constructor(h) { this.h = h; this.buf = new Uint8Array(0); this.subs = []; this.pid = 1; this.open = false; }
-    brokers() { const q = new URLSearchParams(location.search).get('mqtt'); return q ? [q] : BROKERS; }
-    connect(i = 0) {
-      const list = this.brokers();
-      if (i >= list.length) return this.h.onError && this.h.onError('Não foi possível falar com o servidor de mensagens.');
-      let ws;
-      try { ws = new WebSocket(list[i], 'mqtt'); } catch (e) { return this.connect(i + 1); }
+    // Uma tentativa num servidor. Falha (recusa, certificado, tempo esgotado) chama onFail.
+    connect(url) {
+      this.url = url;
+      let ws, settled = false;
+      const fail = (why) => { if (settled) return; settled = true; clearTimeout(timer); try { ws && ws.close(); } catch (e) { /* ok */ } if (this.h.onFail) this.h.onFail(why); };
+      const timer = setTimeout(() => fail('tempo esgotado'), 6000);
+      try { ws = new WebSocket(url, 'mqtt'); } catch (e) { return fail('não abriu'); }
       ws.binaryType = 'arraybuffer';
       this.ws = ws;
-      const giveUp = setTimeout(() => { if (!this.open) { try { ws.close(); } catch (e) { /* já fechado */ } this.connect(i + 1); } }, 5000);
       ws.onopen = () => {
         const id = 'pp' + Math.random().toString(36).slice(2, 12);
         ws.send(packet(0x10, [...str('MQTT'), 4, 0x02, 0, 60, ...str(id)]));
       };
-      ws.onmessage = (ev) => this.data(new Uint8Array(ev.data), () => { clearTimeout(giveUp); });
-      ws.onclose = () => { clearTimeout(giveUp); const was = this.open; this.open = false; clearInterval(this.ping); if (was && this.h.onClose) this.h.onClose(); };
+      ws.onmessage = (ev) => this.data(new Uint8Array(ev.data), () => { settled = true; clearTimeout(timer); });
+      ws.onclose = () => {
+        clearInterval(this.ping);
+        if (!this.open) return fail('conexão recusada');
+        this.open = false; if (this.h.onClose) this.h.onClose();
+      };
       ws.onerror = () => {};
     }
     data(chunk, onAck) {
@@ -37,7 +41,7 @@
         const type = this.buf[0] & 0xf0, body = this.buf.subarray(k, k + len);
         this.buf = this.buf.slice(k + len);
         if (type === 0x20) { // CONNACK
-          if (body[1] !== 0) return this.h.onError && this.h.onError('Servidor de mensagens recusou a conexão.');
+          if (body[1] !== 0) { try { this.ws.close(); } catch (e) { /* ok */ } return; }
           this.open = true; onAck();
           this.ping = setInterval(() => this.raw(new Uint8Array([0xc0, 0])), 30000);
           this.subs.forEach((t) => this.sendSub(t));
@@ -57,6 +61,8 @@
     publish(topic, obj) { if (!this.open) return; this.raw(packet(0x30, [...str(topic), ...enc(JSON.stringify(obj))])); }
     close() { this.open = false; clearInterval(this.ping); try { this.raw(new Uint8Array([0xe0, 0])); this.ws.close(); } catch (e) { /* já fechado */ } }
   }
+  Mqtt.brokers = () => { const q = new URLSearchParams(location.search).get('mqtt'); return q ? q.split(',') : BROKERS; };
+  Mqtt.label = (url) => (url.match(/\/\/([^.:/]+(?:\.[^.:/]+)?)/) || [])[1] || url;
   PP.Mqtt = Mqtt;
   PP.hasWebRTC = () => typeof window.RTCPeerConnection !== 'undefined' || typeof window.webkitRTCPeerConnection !== 'undefined';
 })();

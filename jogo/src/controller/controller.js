@@ -21,6 +21,7 @@
       onOpen: () => { connected = true; retry = 0; client.send({ t: 'hello', id: myId }); },
       onMessage: (m) => handle(m),
       onClose: () => lost(),
+      onVia: (t) => setStatus(t),
       onError: (msg) => { connected = false; showMsg('Não conectou', msg, [['Tentar de novo', () => connect(code)], ['Outro código', askCode]]); },
     });
     client.connect(code);
@@ -96,8 +97,9 @@
     place(x, y);
     hint.style.top = Math.max(4, y - 112) + 'px';
   }
-  rest();
+  rest(); setTimeout(rest, 300); setTimeout(rest, 1200);
   window.addEventListener('resize', () => { if (stickId === null) rest(); });
+  window.addEventListener('orientationchange', () => setTimeout(() => { if (stickId === null) rest(); }, 300));
   zone.addEventListener('pointerdown', (e) => {
     if (stickId !== null) return;
     stickId = e.pointerId; try { zone.setPointerCapture(e.pointerId); } catch (err) { /* toque sintético */ }

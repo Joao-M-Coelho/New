@@ -199,7 +199,7 @@
       $('tv-level').textContent = `Fase ${lv.id} · ${lv.name}  ·  metas ★ ${th[0]} · ★★ ${th[1]} · ★★★ ${th[2]}`;
       let status = msg || '';
       if (!status) status = R.error ? R.error : !R.ready ? 'Abrindo a sala...' : R.count() ? `${R.count()} ${R.count() > 1 ? 'jogadores prontos' : 'jogador pronto'}. Aperte Começar na TV ou no celular.` : 'Esperando celulares...';
-      $('tv-status').textContent = status;
+      $('tv-status').textContent = status + (R.netStatus ? '\n' + R.netStatus : '');
       $('btn-tv-start').disabled = !R.count();
     },
     // Navegação com o controle remoto da TV box (setas + OK) entre os botões visíveis.

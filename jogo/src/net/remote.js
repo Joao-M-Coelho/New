@@ -26,6 +26,7 @@
         onError: (msg) => { this.error = msg; this.changed(); },
         onMessage: (cid, m) => this.message(cid, m),
         onLeave: (cid) => this.leave(cid),
+        onStatus: (txt) => { this.netStatus = txt; this.changed(); },
       });
       this.host.open();
       this.changed();

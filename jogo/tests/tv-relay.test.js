@@ -16,7 +16,8 @@ const assert = (c, m) => { if (!c) throw new Error(m); };
     rsp.writeHead(200, { 'Content-Type': f.endsWith('.html') ? 'text/html' : 'text/javascript' }); fs.createReadStream(f).pipe(rsp);
   }).listen(0);
   await new Promise((r) => web.once('listening', r));
-  const q = `?mqtt=${encodeURIComponent('ws://127.0.0.1:' + mq.address().port)}`;
+  // primeiro servidor da lista está morto: TV e celulares precisam se achar no segundo
+  const q = `?mqtt=${encodeURIComponent('ws://127.0.0.1:1,ws://127.0.0.1:' + mq.address().port)}`;
   const browser = await chromium.launch();
   const errors = []; let ok = 0;
   try {
@@ -28,7 +29,8 @@ const assert = (c, m) => { if (!c) throw new Error(m); };
     await tv.waitForFunction(() => PP.remote.ready, null, { timeout: 8000 });
     const url = await tv.evaluate(() => PP.remote.controllerURL());
     assert(/net=relay/.test(url), 'link do QR sem net=relay: ' + url);
-    console.log('  ok   TV sem WebRTC abre a sala pelo servidor e o QR aponta para a reserva'); ok++;
+    await tv.waitForFunction(() => /servidores de mensagens: 1 de 2/.test(document.getElementById('tv-status').textContent), null, { timeout: 10000 });
+    console.log('  ok   TV sem WebRTC abre a sala pelo servidor, mostra o diagnóstico e o QR aponta para a reserva'); ok++;
     const phCtx = await browser.newContext({ hasTouch: true });
     const phones = [];
     for (let i = 0; i < 2; i++) { const p = await phCtx.newPage(); p.on('pageerror', (e) => errors.push('cel ' + e.message)); await p.goto(url); await p.waitForFunction((n) => document.getElementById('badge').textContent === 'P' + n, i + 1, { timeout: 10000 }); phones.push(p); }
