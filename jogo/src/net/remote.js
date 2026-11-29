@@ -39,7 +39,8 @@
     },
     controllerURL() {
       const u = new URL('controle.html', location.href);
-      const q = PP.net.config().query;
+      let q = PP.net.config().query;
+      if (this.host && this.host.relayOnly && !/net=relay/.test(q)) q = (q ? q + '&' : '') + 'net=relay'; // TV sem WebRTC
       u.search = q ? '?' + q : '';
       u.hash = this.code || '';
       return u.href;

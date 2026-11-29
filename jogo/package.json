@@ -5,10 +5,12 @@
   "scripts": {
     "build": "node tools/build.js",
     "test": "node tests/game.test.js && node tests/tv.test.js && node tests/campaign.test.js",
-    "test:webrtc": "node tests/tv-webrtc.test.js"
+    "test:webrtc": "node tests/tv-webrtc.test.js && node tests/tv-relay.test.js"
   },
   "devDependencies": {
+    "aedes": "^0.51.3",
     "esbuild": "^0.24.2",
-    "peer": "1.0.2"
+    "peer": "1.0.2",
+    "ws": "^8.18.0"
   }
 }

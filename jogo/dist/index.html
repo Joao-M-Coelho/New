@@ -7059,6 +7059,140 @@ var __spreadValues = (a, b) => {
   PP.Session = Session;
 })();
 </script>
+<script>/* src/net/mqtt.js */
+(function() {
+  const PP = window.PP = window.PP || {};
+  const BROKERS = ["wss://broker.hivemq.com:8884/mqtt", "wss://broker.emqx.io:8084/mqtt", "wss://test.mosquitto.org:8081/mqtt"];
+  const enc = (s) => new TextEncoder().encode(s);
+  const str = (s) => {
+    const b = enc(s);
+    return [b.length >> 8, b.length & 255, ...b];
+  };
+  const varlen = (n) => {
+    const out = [];
+    do {
+      let d = n % 128;
+      n = Math.floor(n / 128);
+      if (n > 0) d |= 128;
+      out.push(d);
+    } while (n > 0);
+    return out;
+  };
+  const packet = (type, body) => new Uint8Array([type, ...varlen(body.length), ...body]);
+  class Mqtt {
+    constructor(h) {
+      this.h = h;
+      this.buf = new Uint8Array(0);
+      this.subs = [];
+      this.pid = 1;
+      this.open = false;
+    }
+    brokers() {
+      const q = new URLSearchParams(location.search).get("mqtt");
+      return q ? [q] : BROKERS;
+    }
+    connect(i = 0) {
+      const list = this.brokers();
+      if (i >= list.length) return this.h.onError && this.h.onError("N\xE3o foi poss\xEDvel falar com o servidor de mensagens.");
+      let ws;
+      try {
+        ws = new WebSocket(list[i], "mqtt");
+      } catch (e) {
+        return this.connect(i + 1);
+      }
+      ws.binaryType = "arraybuffer";
+      this.ws = ws;
+      const giveUp = setTimeout(() => {
+        if (!this.open) {
+          try {
+            ws.close();
+          } catch (e) {
+          }
+          this.connect(i + 1);
+        }
+      }, 5e3);
+      ws.onopen = () => {
+        const id = "pp" + Math.random().toString(36).slice(2, 12);
+        ws.send(packet(16, [...str("MQTT"), 4, 2, 0, 60, ...str(id)]));
+      };
+      ws.onmessage = (ev) => this.data(new Uint8Array(ev.data), () => {
+        clearTimeout(giveUp);
+      });
+      ws.onclose = () => {
+        clearTimeout(giveUp);
+        const was = this.open;
+        this.open = false;
+        clearInterval(this.ping);
+        if (was && this.h.onClose) this.h.onClose();
+      };
+      ws.onerror = () => {
+      };
+    }
+    data(chunk, onAck) {
+      const b = new Uint8Array(this.buf.length + chunk.length);
+      b.set(this.buf);
+      b.set(chunk, this.buf.length);
+      this.buf = b;
+      while (this.buf.length >= 2) {
+        let len = 0, mul = 1, k = 1, byte;
+        do {
+          if (k >= this.buf.length) return;
+          byte = this.buf[k++];
+          len += (byte & 127) * mul;
+          mul *= 128;
+        } while (byte & 128);
+        if (this.buf.length < k + len) return;
+        const type = this.buf[0] & 240, body = this.buf.subarray(k, k + len);
+        this.buf = this.buf.slice(k + len);
+        if (type === 32) {
+          if (body[1] !== 0) return this.h.onError && this.h.onError("Servidor de mensagens recusou a conex\xE3o.");
+          this.open = true;
+          onAck();
+          this.ping = setInterval(() => this.raw(new Uint8Array([192, 0])), 3e4);
+          this.subs.forEach((t) => this.sendSub(t));
+          if (this.h.onOpen) this.h.onOpen();
+        } else if (type === 48) {
+          const tl = body[0] << 8 | body[1];
+          const topic = new TextDecoder().decode(body.subarray(2, 2 + tl));
+          const payload = new TextDecoder().decode(body.subarray(2 + tl));
+          let msg = null;
+          try {
+            msg = JSON.parse(payload);
+          } catch (e) {
+          }
+          if (msg && this.h.onMessage) this.h.onMessage(topic, msg);
+        }
+      }
+    }
+    raw(p) {
+      if (this.ws && this.ws.readyState === 1) this.ws.send(p);
+    }
+    sendSub(topic) {
+      const id = this.pid++ & 65535 || 1;
+      this.raw(packet(130, [id >> 8, id & 255, ...str(topic), 0]));
+    }
+    subscribe(topic) {
+      this.subs.push(topic);
+      if (this.open) this.sendSub(topic);
+    }
+    publish(topic, obj) {
+      if (!this.open) return;
+      this.raw(packet(48, [...str(topic), ...enc(JSON.stringify(obj))]));
+    }
+    close() {
+      this.open = false;
+      clearInterval(this.ping);
+      try {
+        this.raw(new Uint8Array([224, 0]));
+        this.ws.close();
+      } catch (e) {
+      }
+    }
+  }
+  PP.Mqtt = Mqtt;
+  PP.hasWebRTC = () => typeof window.RTCPeerConnection !== "undefined" || typeof window.webkitRTCPeerConnection !== "undefined";
+})();
+</script>
 <script>/* src/net/transport.js */
 (function() {
   const PP = window.PP = window.PP || {};
@@ -7066,16 +7200,18 @@ var __spreadValues = (a, b) => {
   const ALPHA = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
   function config() {
     const q = new URLSearchParams(location.search);
-    const opts = { mode: q.get("net") === "local" ? "local" : "peer", peer: { debug: 0 } };
+    const net = q.get("net");
+    const opts = { mode: net === "local" ? "local" : net === "relay" ? "relay" : "peer", peer: { debug: 0 } };
     if (q.get("peerHost")) {
       opts.peer.host = q.get("peerHost");
       opts.peer.port = +(q.get("peerPort") || 443);
       opts.peer.path = q.get("peerPath") || "/";
       opts.peer.secure = q.get("peerSecure") !== "0";
     }
-    opts.query = ["net", "peerHost", "peerPort", "peerPath", "peerSecure"].filter((k) => q.has(k)).map((k) => k + "=" + encodeURIComponent(q.get(k))).join("&");
+    opts.query = ["net", "mqtt", "peerHost", "peerPort", "peerPath", "peerSecure"].filter((k) => q.has(k)).map((k) => k + "=" + encodeURIComponent(q.get(k))).join("&");
     return opts;
   }
+  const TOPIC = (code) => "panela-de-pressao-v1/" + code;
   const makeCode = () => Array.from({ length: 4 }, () => ALPHA[Math.floor(Math.random() * ALPHA.length)]).join("");
   class Host {
     constructor(h) {
@@ -7087,9 +7223,30 @@ var __spreadValues = (a, b) => {
     open(code) {
       this.code = code || makeCode();
       if (this.cfg.mode === "local") return this.openLocal();
-      if (!window.Peer) return this.h.onError("Biblioteca de conex\xE3o n\xE3o carregou.");
+      this.peerFailed = false;
+      this.relayFailed = false;
+      this.ready = false;
+      this.relayOnly = this.cfg.mode === "relay" || !PP.hasWebRTC() || !window.Peer;
+      this.openRelay();
+      if (this.relayOnly) {
+        this.peerFailed = true;
+        return;
+      }
+      this.openPeer();
+    }
+    readyOnce() {
+      if (!this.ready) {
+        this.ready = true;
+        this.h.onReady(this.code);
+      }
+    }
+    failed(which, msg) {
+      this[which] = true;
+      if (this.peerFailed && this.relayFailed) this.h.onError(msg);
+    }
+    openPeer() {
       this.peer = new window.Peer(PREFIX + this.code, this.cfg.peer);
-      this.peer.on("open", () => this.h.onReady(this.code));
+      this.peer.on("open", () => this.readyOnce());
       this.peer.on("connection", (conn) => {
         conn.on("open", () => this.conns.set(conn.peer, conn));
         conn.on("data", (d) => this.h.onMessage(conn.peer, d));
@@ -7109,14 +7266,39 @@ var __spreadValues = (a, b) => {
         }
       });
       this.peer.on("error", (e) => {
-        if (e.type === "unavailable-id" && this.tries++ < 5) {
-          this.peer.destroy();
-          this.open();
-          return;
-        }
         if (e.type === "peer-unavailable") return;
-        this.h.onError(Host.explain(e));
+        this.failed("peerFailed", Host.explain(e));
       });
+    }
+    openRelay() {
+      const T = TOPIC(this.code);
+      this.seen = /* @__PURE__ */ new Map();
+      this.mq = new PP.Mqtt({
+        onOpen: () => this.readyOnce(),
+        onError: (msg) => this.failed("relayFailed", msg),
+        onMessage: (topic, m) => {
+          if (!m || !m.from) return;
+          const cid = "r:" + m.from;
+          if (m.bye) {
+            this.seen.delete(cid);
+            this.conns.delete(cid);
+            return this.h.onLeave(cid);
+          }
+          this.conns.set(cid, true);
+          this.seen.set(cid, Date.now());
+          this.h.onMessage(cid, m.d);
+        }
+      });
+      this.mq.subscribe(T + "/h");
+      this.mq.connect();
+      this.watch = setInterval(() => {
+        const now = Date.now();
+        for (const [cid, t] of this.seen) if (now - t > 8e3) {
+          this.seen.delete(cid);
+          this.conns.delete(cid);
+          this.h.onLeave(cid);
+        }
+      }, 2e3);
     }
     openLocal() {
       this.ch = new BroadcastChannel("pp-room-" + this.code);
@@ -7134,6 +7316,7 @@ var __spreadValues = (a, b) => {
     }
     send(connId, msg) {
       if (this.ch) return this.ch.postMessage({ to: connId, d: msg });
+      if (String(connId).startsWith("r:")) return this.mq && this.mq.publish(TOPIC(this.code) + "/c/" + connId.slice(2), { d: msg });
       const c = this.conns.get(connId);
       if (c && c.open) {
         try {
@@ -7146,6 +7329,8 @@ var __spreadValues = (a, b) => {
       try {
         if (this.ch) this.ch.close();
         if (this.peer) this.peer.destroy();
+        if (this.mq) this.mq.close();
+        clearInterval(this.watch);
       } catch (e) {
       }
       this.conns.clear();
@@ -7181,18 +7366,56 @@ var __spreadValues = (a, b) => {
         setTimeout(() => this.h.onOpen(), 0);
         return;
       }
-      if (!window.Peer) return this.h.onError("Biblioteca de conex\xE3o n\xE3o carregou.");
+      if (this.cfg.mode === "relay" || !PP.hasWebRTC() || !window.Peer) return this.relay();
       this.peer = new window.Peer(void 0, this.cfg.peer);
+      const fallback = setTimeout(() => {
+        if (!this.isOpen) {
+          try {
+            this.peer.destroy();
+          } catch (e) {
+          }
+          this.relay();
+        }
+      }, 7e3);
       this.peer.on("open", () => {
         this.conn = this.peer.connect(PREFIX + this.code, { reliable: true });
-        this.conn.on("open", () => this.h.onOpen());
+        this.conn.on("open", () => {
+          this.isOpen = true;
+          clearTimeout(fallback);
+          this.h.onOpen();
+        });
         this.conn.on("data", (d) => this.h.onMessage(d));
-        this.conn.on("close", () => this.h.onClose());
+        this.conn.on("close", () => {
+          if (this.isOpen && !this.mq) this.h.onClose();
+        });
       });
       this.peer.on("error", (e) => {
-        if (e.type === "peer-unavailable") return this.h.onError("Sala " + this.code + " n\xE3o encontrada. Confira o c\xF3digo na TV.");
-        this.h.onError(Host.explain(e));
+        if (this.mq || this.isOpen) return;
+        clearTimeout(fallback);
+        try {
+          this.peer.destroy();
+        } catch (err) {
+        }
+        this.relay();
       });
+    }
+    relay() {
+      if (this.mq) return;
+      this.via = "servidor";
+      const T = TOPIC(this.code);
+      this.mq = new PP.Mqtt({
+        onOpen: () => {
+          this.isOpen = true;
+          this.h.onOpen();
+        },
+        onError: (msg) => this.h.onError(msg),
+        onClose: () => this.h.onClose(),
+        onMessage: (topic, m) => {
+          if (m && m.d) this.h.onMessage(m.d);
+        }
+      });
+      this.mq.subscribe(T + "/c/" + this.id);
+      this.mq.connect();
     }
     post(m) {
       if (this.ch && !this.closed) {
@@ -7204,6 +7427,7 @@ var __spreadValues = (a, b) => {
     }
     send(msg) {
       if (this.ch) return this.post({ to: "host", from: this.id, d: msg });
+      if (this.mq) return this.mq.publish(TOPIC(this.code) + "/h", { from: this.id, d: msg });
       if (this.conn && this.conn.open) {
         try {
           this.conn.send(msg);
@@ -7214,11 +7438,15 @@ var __spreadValues = (a, b) => {
     close() {
       this.post({ to: "host", from: this.id, bye: true });
       this.closed = true;
+      if (this.mq) this.mq.publish(TOPIC(this.code) + "/h", { from: this.id, bye: true });
       try {
         if (this.ch) this.ch.close();
         if (this.peer) this.peer.destroy();
+        if (this.mq) this.mq.close();
       } catch (e) {
       }
+      this.mq = null;
+      this.isOpen = false;
     }
   }
   PP.net = { Host, Client, config, makeCode };
@@ -7298,7 +7526,8 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
     },
     controllerURL() {
       const u = new URL("controle.html", location.href);
-      const q = PP.net.config().query;
+      let q = PP.net.config().query;
+      if (this.host && this.host.relayOnly && !/net=relay/.test(q)) q = (q ? q + "&" : "") + "net=relay";
       u.search = q ? "?" + q : "";
       u.hash = this.code || "";
       return u.href;
