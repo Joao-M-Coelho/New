@@ -17,6 +17,7 @@
       this.lastTick = Math.ceil(def.duration);
       this.result = null; this.burning = 0;
       PP.dynamic.init(this);
+      PP.traffic.init(this);
     }
     // ---- feedback ----
     sfx(n) { if (this.audio) this.audio.play(n); if (PP.remote && !this.preview) PP.remote.feel(n, this.actor); }
@@ -81,6 +82,7 @@
         this.actor = null;
       }
       PP.dynamic.update(this, dt);
+      PP.traffic.update(this, dt);
       PP.stations.update(this, dt);
       this.orders.update(dt);
       if (this.timeLeft <= 0) this.end();

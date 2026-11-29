@@ -268,7 +268,7 @@
   PP.data.player = {
     radius: 0.3, speed: 4.6, accel: 30, decel: 40,
     dashSpeed: 11, dashTime: 0.14, dashCooldown: 0.5, bump: 2.2,
-    iceAccel: 5, iceDecel: 1.6,
+    iceAccel: 8, iceDecel: 3,
   };
 
   const count = (list) => { const c = {}; for (const k of list) c[k] = (c[k] || 0) + 1; return c; };
@@ -315,7 +315,7 @@
   PP.data.worlds = {
     1: { name: 'Cidade', theme: {} },
     2: { name: 'Food Trucks', theme: { floorA: '#e9e4da', floorB: '#d9d2c4', wall: '#3a4048', wallTile: '#454d57', void: '#3b3f44', road: true, bg: '#262b31' } },
-    3: { name: 'Gelo', theme: { floorA: '#eef6fb', floorB: '#dfeef7', wall: '#5b7c96', wallTile: '#6f91ab', void: '#1f5a7a', water: true, bg: '#17364a' } },
+    3: { name: 'Gelo', theme: { floorA: '#e8dcc8', floorB: '#dccdb4', wall: '#5b7c96', wallTile: '#6f91ab', void: '#1f5a7a', water: true, bg: '#17364a' } },
     4: { name: 'Casarão', theme: { floorA: '#c9b8d6', floorB: '#b8a5c8', wall: '#2e2240', wallTile: '#3c2d52', void: '#120c1c', bg: '#140f1e' } },
     5: { name: 'Telhados', theme: { floorA: '#d8d2c8', floorB: '#c9c2b6', wall: '#4a3a36', wallTile: '#5a4844', void: '#2c3440', road: true, bg: '#1f2530' } },
     6: { name: 'Reino Encantado', theme: { floorA: '#f3e6f2', floorB: '#e6d3e8', wall: '#3f2a5c', wallTile: '#523a74', void: '#1b1236', water: true, bg: '#1a1230' } },
@@ -511,6 +511,344 @@
       stars: { 1: [50, 110, 170], 2: [70, 160, 250], 3: [80, 180, 280], 4: [90, 200, 310] },
       spawns: [[3.5, 2.5], [10.5, 2.5], [3.5, 3.5], [10.5, 3.5]],
     },
+    {
+      id: '3-1', world: 3, name: 'Lago Congelado',
+      intro: 'Batata frita e peixe com fritas: corte e jogue no cesto da fritadeira. Cuidado com as manchas de gelo: você escorrega e demora a parar.',
+      newMechanic: 'Fritadeira e gelo',
+      map: [
+        '#4#CC#FF##5##',
+        '#...........#',
+        '#..==...==..P',
+        '#..==###==..R',
+        '#..==...==..#',
+        '#...........#',
+        '##X#WD#E#####',
+      ],
+      crates: { 4: 'fish', 5: 'potato' },
+      duration: 180, recipes: ['fries', 'fish_chips'],
+      plates: 4, plateReturnDelay: 6,
+      orders: { initial: 2, max: 4, interval: { 1: 18, 2: 14, 3: 12, 4: 11 }, expire: 90, emptyDelay: 2 },
+      stars: { 1: [70, 150, 220], 2: [90, 200, 300], 3: [100, 220, 330], 4: [110, 240, 360] },
+      spawns: [[1.5, 1.5], [11.5, 1.5], [1.5, 5.5], [11.5, 5.5]],
+    },
+    {
+      id: '3-2', world: 3, name: 'Pesca no Gelo',
+      intro: 'Um lago no meio da cozinha. O atalho de gelo fino racha de tempos em tempos: quando avisar, saia de cima! Peixe grelhado vai na frigideira com alface.',
+      newMechanic: 'Gelo fino',
+      map: [
+        '#4#CC#KK#FF5#',
+        '#...........#',
+        '#.~~~ttt~~~.P',
+        '3.~~~ttt~~~.R',
+        '#.~~~ttt~~~.#',
+        '#...........#',
+        '##X#WD#E#####',
+      ],
+      crates: { 3: 'lettuce', 4: 'fish', 5: 'potato' },
+      dynamic: { t: { base: 'floor', alt: 'void', ice: true, cycle: [16, 8], offset: 4, warn: 3, msgs: ['O gelo vai rachar!', 'O lago vai congelar de novo!'] } },
+      duration: 180, recipes: ['grilled_fish', 'fish_chips'],
+      plates: 4, plateReturnDelay: 6,
+      orders: { initial: 2, max: 4, interval: { 1: 18, 2: 14, 3: 12, 4: 11 }, expire: 90, emptyDelay: 2 },
+      stars: { 1: [80, 180, 260], 2: [90, 200, 300], 3: [100, 220, 330], 4: [110, 240, 360] },
+      spawns: [[1.5, 1.5], [11.5, 1.5], [1.5, 5.5], [11.5, 5.5]],
+    },
+    {
+      id: '3-3', world: 3, name: 'Iglu',
+      intro: 'Tudo é gelo. Pense antes de andar: freie cedo, use os balcões para se apoiar.',
+      newMechanic: 'Chão todo de gelo',
+      map: [
+        '#4#CC#FF#KK#',
+        '#==========#',
+        '5====##====P',
+        '#====##====R',
+        '#==========#',
+        '##X#WD#E#3##',
+      ],
+      crates: { 3: 'lettuce', 4: 'fish', 5: 'potato' },
+      duration: 180, recipes: ['fries', 'fish_chips', 'grilled_fish'],
+      plates: 4, plateReturnDelay: 6,
+      orders: { initial: 2, max: 4, interval: { 1: 18, 2: 14, 3: 12, 4: 11 }, expire: 90, emptyDelay: 2 },
+      stars: { 1: [70, 150, 210], 2: [100, 260, 400], 3: [110, 280, 430], 4: [120, 300, 460] },
+      spawns: [[2.5, 1.5], [8.5, 1.5], [2.5, 4.5], [8.5, 4.5]],
+    },
+    {
+      id: '3-4', world: 3, name: 'Festival do Gelo',
+      intro: 'Final do Mundo 3: lago com gelo fino no meio, manchas escorregadias e três pratos ao mesmo tempo.',
+      map: [
+        '#4#5#CC#FF#KK#',
+        '#............#',
+        '2..==~tt~==..P',
+        '#..==~tt~==..R',
+        '3..==~tt~==..#',
+        '#............#',
+        '##X#WD#E##1###',
+      ],
+      crates: { 1: 'bun', 2: 'meat', 3: 'lettuce', 4: 'fish', 5: 'potato' },
+      dynamic: { t: { base: 'floor', alt: 'void', ice: true, cycle: [16, 8], offset: 4, warn: 3, msgs: ['O gelo vai rachar!', 'O lago vai congelar de novo!'] } },
+      duration: 210, recipes: ['fish_chips', 'grilled_fish', 'burger_lettuce'],
+      plates: 4, plateReturnDelay: 6,
+      orders: { initial: 2, max: 4, interval: { 1: 18, 2: 14, 3: 12, 4: 11 }, expire: 90, emptyDelay: 2 },
+      stars: { 1: [60, 130, 190], 2: [80, 180, 270], 3: [90, 200, 300], 4: [100, 220, 330] },
+      spawns: [[1.5, 1.5], [12.5, 1.5], [1.5, 5.5], [12.5, 5.5]],
+    },
+    {
+      id: '4-1', world: 4, name: 'Saguão dos Portais',
+      intro: 'Duas salas sem porta entre elas. Pise no círculo brilhante para atravessar até o círculo da mesma cor.',
+      newMechanic: 'Portais',
+      map: [
+        '#OCMC###SSS##',
+        '#....#......#',
+        '#.a..#..b...P',
+        '#....#......R',
+        '#.b..#...a..#',
+        '#....#......#',
+        '##X#E##WD####',
+      ],
+      duration: 180, recipes: ['onion_soup', 'mushroom_soup'],
+      plates: 4, plateReturnDelay: 6,
+      orders: { initial: 2, max: 4, interval: { 1: 18, 2: 14, 3: 12, 4: 11 }, expire: 90, emptyDelay: 2 },
+      stars: { 1: [80, 190, 280], 2: [100, 260, 400], 3: [110, 280, 430], 4: [120, 300, 460] },
+      spawns: [[1.5, 1.5], [10.5, 1.5], [3.5, 5.5], [10.5, 5.5]],
+    },
+    {
+      id: '4-2', world: 4, name: 'Corredores Inquietos',
+      intro: 'Os móveis do casarão mudam de lugar sozinhos: os caminhos abrem e fecham. Um balcão com algo em cima espera você tirar antes de sumir.',
+      newMechanic: 'Paredes que se movem',
+      map: [
+        '#2#CC#KK#1#3#',
+        '#...........#',
+        '#.ww.uu.ww..P',
+        '#..u.ww.u...R',
+        '#.ww.uu.ww..#',
+        '#...........#',
+        '##X#WD#E#####',
+      ],
+      crates: { 1: 'bun', 2: 'meat', 3: 'lettuce' },
+      dynamic: {
+        w: { base: 'counter', alt: 'floor', cycle: [12, 12], warn: 2.5, msgs: ['Os móveis vão se mexer!', 'Os móveis vão se mexer!'] },
+        u: { base: 'floor', alt: 'counter', cycle: [12, 12], warn: 2.5 },
+      },
+      duration: 180, recipes: ['burger', 'burger_lettuce'],
+      plates: 4, plateReturnDelay: 6,
+      orders: { initial: 2, max: 4, interval: { 1: 18, 2: 14, 3: 12, 4: 11 }, expire: 90, emptyDelay: 2 },
+      stars: { 1: [70, 160, 230], 2: [90, 210, 320], 3: [100, 230, 350], 4: [110, 250, 380] },
+      spawns: [[1.5, 1.5], [10.5, 1.5], [1.5, 5.5], [10.5, 5.5]],
+    },
+    {
+      id: '4-3', world: 4, name: 'Porão Escuro',
+      intro: 'As luzes do porão queimaram. Você só enxerga perto de você e das panelas ligadas. Conversem: quem está vendo o quê?',
+      newMechanic: 'Escuridão',
+      dark: true,
+      map: [
+        '#4#CC#FF#SS5#',
+        '#...........#',
+        'M...........P',
+        '#...#####...R',
+        '#...........#',
+        '##X#WD#E#####',
+      ],
+      crates: { 4: 'fish', 5: 'potato' },
+      duration: 180, recipes: ['fish_chips', 'mushroom_soup'],
+      plates: 4, plateReturnDelay: 6,
+      orders: { initial: 2, max: 4, interval: { 1: 18, 2: 14, 3: 12, 4: 11 }, expire: 90, emptyDelay: 2 },
+      stars: { 1: [60, 140, 200], 2: [90, 210, 320], 3: [100, 230, 350], 4: [110, 250, 380] },
+      spawns: [[1.5, 1.5], [10.5, 1.5], [1.5, 4.5], [10.5, 4.5]],
+    },
+    {
+      id: '4-4', world: 4, name: 'Banquete Assombrado',
+      intro: 'Final do Mundo 4: escuro, portais e móveis que se mexem. Sopa de cebola, X-Salada e peixe com fritas.',
+      dark: true,
+      map: [
+        '#O2CC##KK#S###',
+        '#....#.......#',
+        '3.a..#..ww...P',
+        '#....#.b.uu..R',
+        '1.b..#..ww.a.#',
+        '#....#.......#',
+        '##X#E##WDE4F5#',
+      ],
+      crates: { 1: 'bun', 2: 'meat', 3: 'lettuce', 4: 'fish', 5: 'potato' },
+      dynamic: {
+        w: { base: 'counter', alt: 'floor', cycle: [14, 10], warn: 2.5, msgs: ['Os móveis vão se mexer!', 'Os móveis vão se mexer!'] },
+        u: { base: 'floor', alt: 'counter', cycle: [14, 10], warn: 2.5 },
+      },
+      duration: 210, recipes: ['onion_soup', 'burger_lettuce', 'fish_chips'],
+      plates: 4, plateReturnDelay: 6,
+      orders: { initial: 2, max: 4, interval: { 1: 18, 2: 14, 3: 12, 4: 11 }, expire: 90, emptyDelay: 2 },
+      stars: { 1: [90, 200, 300], 2: [100, 230, 350], 3: [110, 250, 380], 4: [120, 270, 410] },
+      spawns: [[1.5, 1.5], [11.5, 1.5], [3.5, 5.5], [11.5, 5.5]],
+    },
+    {
+      id: '5-1', world: 5, name: 'Pizzaria no Terraço',
+      intro: 'Pizza! Abra a massa na tábua e ponha na forma; depois molho (tomate cortado) e queijo cortado. Leve a forma ao forno. Uma ponte liga os dois lados do telhado.',
+      newMechanic: 'Forno e pizza',
+      map: [
+        '#6#7#CC#VV#T#',
+        '#...........#',
+        '#..Y~~~~~Y..P',
+        '#...........R',
+        '#..#~~~~~#..#',
+        '#...........#',
+        '##X#WD#E#####',
+      ],
+      crates: { 6: 'dough', 7: 'cheese' },
+      duration: 180, recipes: ['pizza'],
+      plates: 4, plateReturnDelay: 6,
+      orders: { initial: 2, max: 4, interval: { 1: 20, 2: 15, 3: 13, 4: 12 }, expire: 95, emptyDelay: 2 },
+      stars: { 1: [70, 150, 210], 2: [100, 260, 400], 3: [110, 280, 430], 4: [120, 300, 460] },
+      spawns: [[1.5, 1.5], [11.5, 1.5], [1.5, 5.5], [11.5, 5.5]],
+    },
+    {
+      id: '5-2', world: 5, name: 'Avenida Movimentada',
+      intro: 'Uma rua corta a cozinha ao meio. Quando a faixa piscar e a buzina tocar, espere: o carro empurra quem estiver na frente.',
+      newMechanic: 'Carros na pista',
+      map: [
+        '#6#7#T#CC#VV##',
+        '#.Y......Y...#',
+        '#............#',
+        '..............',
+        '#............#',
+        '#............R',
+        '#KKC2#1#WDXEP#',
+      ],
+      crates: { 1: 'bun', 2: 'meat', 6: 'dough', 7: 'cheese' },
+      cars: [{ row: 3, every: 7, speed: 5.5, offset: 5, dirs: [1, -1] }],
+      duration: 180, recipes: ['pizza', 'burger'],
+      plates: 4, plateReturnDelay: 6,
+      orders: { initial: 2, max: 4, interval: { 1: 20, 2: 15, 3: 13, 4: 12 }, expire: 95, emptyDelay: 2 },
+      stars: { 1: [50, 110, 160], 2: [90, 210, 300], 3: [100, 230, 330], 4: [110, 250, 360] },
+      spawns: [[3.5, 1.5], [9.5, 1.5], [3.5, 5.5], [9.5, 5.5]],
+    },
+    {
+      id: '5-3', world: 5, name: 'Prédios Vizinhos',
+      intro: 'Dois telhados ligados por pranchas que se revezam. Pizza de cogumelo e salada com tomate.',
+      map: [
+        '#6#7C#~#VVMT#',
+        '#.....g.....#',
+        '#.....g.....P',
+        '3.Y...#.....R',
+        '#.....h..Y..#',
+        '#.....h.....#',
+        '##X#C#~#WDXE#',
+      ],
+      crates: { 3: 'lettuce', 6: 'dough', 7: 'cheese' },
+      dynamic: {
+        g: { base: 'floor', alt: 'void', cycle: [14, 14], warn: 3, msgs: ['A prancha de cima vai sair!', 'A prancha de cima vai voltar!'] },
+        h: { base: 'void', alt: 'floor', cycle: [14, 14], warn: 3 },
+      },
+      duration: 180, recipes: ['pizza', 'pizza_mushroom', 'salad_tomato'],
+      plates: 4, plateReturnDelay: 6,
+      orders: { initial: 2, max: 4, interval: { 1: 20, 2: 15, 3: 13, 4: 12 }, expire: 95, emptyDelay: 2 },
+      stars: { 1: [70, 150, 215], 2: [80, 170, 250], 3: [90, 190, 280], 4: [100, 210, 310] },
+      spawns: [[2.5, 2.5], [9.5, 2.5], [2.5, 4.5], [9.5, 4.5]],
+    },
+    {
+      id: '5-4', world: 5, name: 'Hora do Rush',
+      intro: 'Final do Mundo 5: rua movimentada nos dois sentidos, pizzas e hambúrgueres. Organizem quem atravessa.',
+      map: [
+        '#6#7#T#CC#VV##',
+        '#.Y......Y...#',
+        '#............#',
+        '..............',
+        '#............2',
+        '#............R',
+        '#KKC3#1#WDXEP#',
+      ],
+      crates: { 1: 'bun', 2: 'meat', 3: 'lettuce', 6: 'dough', 7: 'cheese' },
+      cars: [{ row: 3, every: 5.5, speed: 6, offset: 4, dirs: [1, -1] }],
+      duration: 210, recipes: ['pizza', 'pizza_meat', 'burger_lettuce'],
+      plates: 4, plateReturnDelay: 6,
+      orders: { initial: 2, max: 4, interval: { 1: 20, 2: 15, 3: 13, 4: 12 }, expire: 95, emptyDelay: 2 },
+      stars: { 1: [60, 130, 180], 2: [90, 210, 320], 3: [100, 230, 350], 4: [110, 250, 380] },
+      spawns: [[3.5, 1.5], [9.5, 1.5], [3.5, 5.5], [9.5, 5.5]],
+    },
+    {
+      id: '6-1', world: 6, name: 'Jardim Encantado',
+      intro: 'Portais entre canteiros e um lago congelado no meio. Sopa de cogumelo e peixe grelhado.',
+      map: [
+        '#M#CC#SS#KK4#',
+        '#....#......#',
+        '#.a..#.====.P',
+        '3....#.====.R',
+        '#.b..#.==a..#',
+        '#....#...b..#',
+        '##X#E##WD####',
+      ],
+      crates: { 3: 'lettuce', 4: 'fish' },
+      duration: 180, recipes: ['mushroom_soup', 'grilled_fish'],
+      plates: 4, plateReturnDelay: 6,
+      orders: { initial: 2, max: 4, interval: { 1: 20, 2: 15, 3: 13, 4: 12 }, expire: 95, emptyDelay: 2 },
+      stars: { 1: [80, 190, 280], 2: [100, 240, 360], 3: [110, 260, 390], 4: [120, 280, 420] },
+      spawns: [[2.5, 1.5], [10.5, 1.5], [3.5, 5.5], [10.5, 5.5]],
+    },
+    {
+      id: '6-2', world: 6, name: 'Biblioteca Mágica',
+      intro: 'Estantes que flutuam de lugar e uma esteira encantada que leva os ingredientes até a cozinha. Hambúrgueres e batata frita.',
+      map: [
+        '#1#2#5#3####',
+        '#..........#',
+        '#.>>>>>>>v.#',
+        'X.uu.ww..#.P',
+        'E.ww.uu....R',
+        '#..........#',
+        '#CC#KK#FFWD#',
+      ],
+      crates: { 1: 'bun', 2: 'meat', 3: 'lettuce', 5: 'potato' },
+      beltStep: 0.7,
+      dynamic: {
+        w: { base: 'counter', alt: 'floor', cycle: [13, 11], warn: 2.5, msgs: ['As estantes vão flutuar!', 'As estantes vão flutuar!'] },
+        u: { base: 'floor', alt: 'counter', cycle: [13, 11], warn: 2.5 },
+      },
+      duration: 180, recipes: ['burger', 'fries', 'burger_lettuce'],
+      plates: 4, plateReturnDelay: 6,
+      orders: { initial: 2, max: 4, interval: { 1: 20, 2: 15, 3: 13, 4: 12 }, expire: 95, emptyDelay: 2 },
+      stars: { 1: [80, 180, 270], 2: [100, 230, 330], 3: [110, 250, 360], 4: [120, 270, 390] },
+      spawns: [[1.5, 1.5], [10.5, 1.5], [1.5, 5.5], [10.5, 5.5]],
+    },
+    {
+      id: '6-3', world: 6, name: 'Castelo nas Nuvens',
+      intro: 'O castelo flutua no escuro: pontes de nuvem que somem e voltam. Pizza e sopa de tomate.',
+      dark: true,
+      map: [
+        '#6#7#C#~#VV#S#',
+        '#.....#~#....#',
+        'T.....ggg....P',
+        '#.Y...#~#..Y.R',
+        '#.....hhh....#',
+        '#.....#~#....#',
+        '##X#C##~#WDE##',
+      ],
+      crates: { 6: 'dough', 7: 'cheese' },
+      dynamic: {
+        g: { base: 'floor', alt: 'void', cycle: [15, 12], warn: 3, msgs: ['A ponte de nuvem vai sumir!', 'A ponte de nuvem vai voltar!'] },
+        h: { base: 'void', alt: 'floor', cycle: [15, 12], warn: 3 },
+      },
+      duration: 180, recipes: ['pizza', 'tomato_soup'],
+      plates: 4, plateReturnDelay: 6,
+      orders: { initial: 2, max: 4, interval: { 1: 20, 2: 15, 3: 13, 4: 12 }, expire: 95, emptyDelay: 2 },
+      stars: { 1: [50, 100, 150], 2: [60, 130, 190], 3: [70, 150, 220], 4: [80, 170, 250] },
+      spawns: [[2.5, 2.5], [10.5, 2.5], [2.5, 4.5], [10.5, 4.5]],
+    },
+    {
+      id: '6-4', world: 6, name: 'Banquete Real',
+      intro: 'A fase final! O rei quer de tudo: sopa, hambúrguer, peixe com fritas e pizza. Portais, pontes e muito fogo. Boa sorte, chefs!',
+      map: [
+        '#O#6#7##VV#SSKK#',
+        '#......#.......#',
+        '3.a....gg..b...P',
+        '#.Y....#.YE....R',
+        '1.b....gg..a...#',
+        '#......#.......#',
+        '#CC2X#E#FF45CWD#',
+      ],
+      crates: { 1: 'bun', 2: 'meat', 3: 'lettuce', 4: 'fish', 5: 'potato', 6: 'dough', 7: 'cheese' },
+      dynamic: { g: { base: 'floor', alt: 'void', cycle: [18, 9], warn: 3, msgs: ['As pontes vão se abrir!', 'As pontes vão fechar!'] } },
+      duration: 240, recipes: ['onion_soup', 'burger_lettuce', 'fish_chips', 'pizza'],
+      plates: 5, plateReturnDelay: 6,
+      orders: { initial: 2, max: 5, interval: { 1: 20, 2: 15, 3: 13, 4: 11 }, expire: 110, emptyDelay: 2 },
+      stars: { 1: [70, 160, 230], 2: [90, 210, 310], 3: [100, 230, 340], 4: [110, 250, 370] },
+      spawns: [[3.5, 1.5], [12.5, 1.5], [3.5, 5.5], [12.5, 5.5]],
+    },
   ];
 })();
 </script>
@@ -676,6 +1014,7 @@
         case 'platform': this.tone(90, 0.3, 'sawtooth', 0.1, 60); this.noise(0.3, 0.15, 300, 0, 0.7); break;
         case 'splash': this.noise(0.5, 0.3, 800, 0, 0.5); this.tone(400, 0.3, 'sine', 0.1, 120); break;
         case 'portal': this.tone(500, 0.25, 'sine', 0.12, 1400); break;
+        case 'horn': this.tone(392, 0.18, 'square', 0.07); this.tone(330, 0.25, 'square', 0.07, null, 0.2); break;
         case 'star': this.tone(1047, 0.25, 'triangle', 0.15, 1568); break;
       }
     }
@@ -825,7 +1164,7 @@
           if (type === 'return') t.dirty = 0;
           if (type === 'sink') { t.dirty = 0; t.wash = 0; }
           if (type === 'rack') t.clean = 0;
-          if (dyn[ch]) t.dyn = ch;
+          if (dyn[ch]) { t.dyn = ch; if (dyn[ch].ice) t.ice = true; }
           if (type === 'belt') t.dir = ch;
           row.push(t);
           (this.byType[type] = this.byType[type] || []).push(t);
@@ -879,6 +1218,7 @@
     update(dt, inp, session) {
       const P = PP.data.player;
       let mx = inp.mx, my = inp.my;
+      if (this.stun > 0) { this.stun -= dt; mx = my = 0; inp = { ...inp, dash: false }; } // atropelado: tonto por um instante
       const len = Math.hypot(mx, my);
       if (len > 1) { mx /= len; my /= len; } // diagonal normalizada
       const moving = len > 0.15;
@@ -1394,6 +1734,47 @@
   });
 })();
 </script>
+<script>/* src/game/traffic.js */
+// Trânsito: carros atravessam uma fileira do mapa. Avisam antes (buzina e faixa piscando)
+// e empurram quem estiver na pista para fora, sem derrubar o que está na mão.
+// Fase: cars: [{ row, every, speed, offset, dirs: [1, -1] }]
+(function () {
+  const PP = (window.PP = window.PP || {});
+  const T = (PP.traffic = {
+    WARN: 1.4,
+    init(s) {
+      s.cars = [];
+      s.lanes = (s.def.cars || []).map((c) => ({ ...c, t: c.offset || c.every, n: 0, warn: false }));
+    },
+    update(s, dt) {
+      for (const L of s.lanes) {
+        L.t -= dt;
+        L.warn = L.t <= T.WARN;
+        if (L.warn && !L.honked) { L.honked = true; s.sfx('horn'); }
+        if (L.t <= 0) {
+          const dirs = L.dirs || [1], dir = dirs[L.n++ % dirs.length];
+          s.cars.push({ x: dir > 0 ? -1 : s.kitchen.w + 1, y: L.row + 0.5, dir, speed: L.speed || 5, len: 1.6, color: ['#e24b3b', '#3b7fc4', '#f2a531', '#2f9e6e'][L.n % 4] });
+          L.t = L.every; L.honked = false;
+        }
+      }
+      for (let i = s.cars.length - 1; i >= 0; i--) {
+        const c = s.cars[i];
+        c.x += c.dir * c.speed * dt;
+        if (c.x < -2 || c.x > s.kitchen.w + 2) { s.cars.splice(i, 1); continue; }
+        for (const p of s.players) {
+          if (Math.abs(p.y - c.y) > 0.5 + p.r || Math.abs(p.x - c.x) > c.len / 2 + p.r) continue;
+          const up = p.y < c.y || s.kitchen.solid(Math.floor(p.x), Math.floor(c.y + 1));
+          p.y = c.y + (up ? -1 : 1) * (0.5 + p.r + 0.02);
+          p.vy = (up ? -1 : 1) * 5; p.vx += c.dir * 3; p.stun = 0.4;
+          if (p.bumpT <= 0) { s.sfx('bump'); s.float(p.x, p.y - 0.6, 'Bi-bi!', '#ffd24a', 0.9); p.bumpT = 0.5; }
+          PP.physics.walls(p, s.kitchen);
+        }
+      }
+    },
+    laneWarn(s, row) { return (s.lanes || []).some((L) => L.row === row && L.warn); },
+  });
+})();
+</script>
 <script>/* src/game/orders.js */
 // OrderSystem + ComboSystem + ScoreSystem.
 (function () {
@@ -1475,6 +1856,7 @@
       this.lastTick = Math.ceil(def.duration);
       this.result = null; this.burning = 0;
       PP.dynamic.init(this);
+      PP.traffic.init(this);
     }
     // ---- feedback ----
     sfx(n) { if (this.audio) this.audio.play(n); if (PP.remote && !this.preview) PP.remote.feel(n, this.actor); }
@@ -1539,6 +1921,7 @@
         this.actor = null;
       }
       PP.dynamic.update(this, dt);
+      PP.traffic.update(this, dt);
       PP.stations.update(this, dt);
       this.orders.update(dt);
       if (this.timeLeft <= 0) this.end();
@@ -1930,6 +2313,7 @@
 
     draw(s, preview) {
       const ctx = this.ctx, k = s.kitchen;
+      this.sess = s;
       this.layout(k);
       const w = PP.data.worlds && PP.data.worlds[s.def.world];
       this.theme = (w && w.theme) || {};
@@ -1951,9 +2335,11 @@
           if (t.type !== 'floor') this.tile(t, s, targets.get(t), overlays);
         }
         byRow[y].sort((a, b) => a.y - b.y).forEach((p) => this.player(p, s));
+        for (const c of s.cars || []) if (Math.floor(c.y) === y) this.car(c);
       }
       for (const o of overlays) o();
       this.particles(s);
+      if (s.def.dark) this.darkness(s, k);
       this.floaters(s);
       ctx.restore();
       if (!preview) this.hud(s);
@@ -1973,9 +2359,15 @@
         const t = k.tiles[y][x];
         ctx.fillStyle = (x + y) % 2 ? th.floorA || C.floorA : th.floorB || C.floorB;
         if (t.ice) ctx.fillStyle = (x + y) % 2 ? '#d7ecf8' : '#c6e3f3';
+        const lane = (k.def.cars || []).some((c) => c.row === y);
+        if (lane) ctx.fillStyle = '#4a4f57';
         ctx.fillRect(this.X(x), this.Y(y), T + 0.5, T + 0.5);
         if (t.ice) { ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(this.X(x) + T * 0.2, this.Y(y) + T * 0.7); ctx.lineTo(this.X(x) + T * 0.45, this.Y(y) + T * 0.45); ctx.stroke(); }
         if (t.portal && t.type === 'floor') this.portal(t, this.s || null);
+        if (lane) {
+          ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.fillRect(this.X(x) + T * 0.15, this.Y(y) + T * 0.46, T * 0.4, T * 0.08);
+          if (this.sess && PP.traffic.laneWarn(this.sess, y)) { ctx.fillStyle = `rgba(255,80,40,${0.2 + 0.2 * Math.sin(performance.now() / 70)})`; ctx.fillRect(this.X(x), this.Y(y), T, T); }
+        }
         if (t.warn && t.type === 'floor') { ctx.fillStyle = `rgba(255,190,40,${0.25 + 0.25 * Math.sin(performance.now() / 90)})`; ctx.fillRect(this.X(x), this.Y(y), T, T); }
       }
     }
@@ -2121,6 +2513,33 @@
       ctx.fillStyle = '#2b2b2b'; ctx.fillRect(cx - T * 0.05, cy - T * 0.3, T * 0.08, T * 0.09);
       ctx.strokeStyle = '#2b2b2b'; ctx.lineWidth = Math.max(2, T * 0.04); ctx.beginPath();
       ctx.moveTo(cx, cy - T * 0.27); ctx.quadraticCurveTo(cx + T * 0.2, cy - T * 0.3, cx + T * 0.17, cy - T * 0.1); ctx.stroke();
+    }
+    // Escuridão: luz em volta dos cozinheiros; estações importantes têm brilho próprio.
+    darkness(s, k) {
+      const T = this.T;
+      if (!this.dk) { this.dk = document.createElement('canvas'); this.dkx = this.dk.getContext('2d'); }
+      const c = this.dk, x = this.dkx;
+      if (c.width !== this.cv.width || c.height !== this.cv.height) { c.width = this.cv.width; c.height = this.cv.height; }
+      x.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, this.W, this.H);
+      x.fillStyle = 'rgba(8,4,18,0.8)';
+      x.fillRect(this.X(0) - T, this.Y(0) - T * 1.2, k.w * T + 2 * T, k.h * T + 2.4 * T);
+      x.globalCompositeOperation = 'destination-out';
+      const light = (px, py, r, a) => { const g = x.createRadialGradient(px, py, 0, px, py, r); g.addColorStop(0, `rgba(0,0,0,${a})`); g.addColorStop(0.65, `rgba(0,0,0,${a * 0.75})`); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.beginPath(); x.arc(px, py, r, 0, 7); x.fill(); };
+      const flick = 1 + Math.sin(s.elapsed * 7) * 0.03;
+      for (const p of s.players) light(this.X(p.x), this.Y(p.y) - T * 0.3, T * 2.7 * flick, 1);
+      for (const t of k.all()) {
+        const busy = t.item && t.item.kind === 'container' && t.item.contents.length;
+        if (t.type === 'pass' || t.fire || busy || t.portal) light(this.X(t.x + 0.5), this.Y(t.y + 0.5) - this.d, T * (t.fire ? 1.6 : 0.9), t.fire ? 1 : 0.7);
+      }
+      this.ctx.drawImage(c, 0, 0, this.W, this.H);
+    }
+    car(c) {
+      const ctx = this.ctx, T = this.T, x = this.X(c.x), y = this.Y(c.y), L = c.len * T, H = T * 0.78;
+      ellipse(ctx, x, y + H * 0.42, L * 0.5, T * 0.12, 'rgba(0,0,0,0.3)');
+      ctx.fillStyle = c.color; rr(ctx, x - L / 2, y - H / 2, L, H, T * 0.16); ctx.fill();
+      ctx.fillStyle = 'rgba(200,230,255,0.85)'; rr(ctx, x - L * 0.22 + c.dir * L * 0.08, y - H * 0.36, L * 0.44, H * 0.72, T * 0.08); ctx.fill();
+      ctx.fillStyle = '#ffe9a0'; circle(ctx, x + c.dir * L * 0.47, y - H * 0.28, T * 0.06, '#ffe9a0'); circle(ctx, x + c.dir * L * 0.47, y + H * 0.28, T * 0.06, '#ffe9a0');
     }
     portal(t) {
       const ctx = this.ctx, T = this.T, cx = this.X(t.x) + T / 2, cy = this.Y(t.y) + T / 2, a = performance.now() / 400;

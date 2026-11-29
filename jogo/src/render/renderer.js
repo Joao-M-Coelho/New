@@ -52,6 +52,7 @@
 
     draw(s, preview) {
       const ctx = this.ctx, k = s.kitchen;
+      this.sess = s;
       this.layout(k);
       const w = PP.data.worlds && PP.data.worlds[s.def.world];
       this.theme = (w && w.theme) || {};
@@ -73,6 +74,7 @@
           if (t.type !== 'floor') this.tile(t, s, targets.get(t), overlays);
         }
         byRow[y].sort((a, b) => a.y - b.y).forEach((p) => this.player(p, s));
+        for (const c of s.cars || []) if (Math.floor(c.y) === y) this.car(c);
       }
       for (const o of overlays) o();
       this.particles(s);
@@ -96,9 +98,15 @@
         const t = k.tiles[y][x];
         ctx.fillStyle = (x + y) % 2 ? th.floorA || C.floorA : th.floorB || C.floorB;
         if (t.ice) ctx.fillStyle = (x + y) % 2 ? '#d7ecf8' : '#c6e3f3';
+        const lane = (k.def.cars || []).some((c) => c.row === y);
+        if (lane) ctx.fillStyle = '#4a4f57';
         ctx.fillRect(this.X(x), this.Y(y), T + 0.5, T + 0.5);
         if (t.ice) { ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(this.X(x) + T * 0.2, this.Y(y) + T * 0.7); ctx.lineTo(this.X(x) + T * 0.45, this.Y(y) + T * 0.45); ctx.stroke(); }
         if (t.portal && t.type === 'floor') this.portal(t, this.s || null);
+        if (lane) {
+          ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.fillRect(this.X(x) + T * 0.15, this.Y(y) + T * 0.46, T * 0.4, T * 0.08);
+          if (this.sess && PP.traffic.laneWarn(this.sess, y)) { ctx.fillStyle = `rgba(255,80,40,${0.2 + 0.2 * Math.sin(performance.now() / 70)})`; ctx.fillRect(this.X(x), this.Y(y), T, T); }
+        }
         if (t.warn && t.type === 'floor') { ctx.fillStyle = `rgba(255,190,40,${0.25 + 0.25 * Math.sin(performance.now() / 90)})`; ctx.fillRect(this.X(x), this.Y(y), T, T); }
       }
     }
@@ -264,6 +272,13 @@
         if (t.type === 'pass' || t.fire || busy || t.portal) light(this.X(t.x + 0.5), this.Y(t.y + 0.5) - this.d, T * (t.fire ? 1.6 : 0.9), t.fire ? 1 : 0.7);
       }
       this.ctx.drawImage(c, 0, 0, this.W, this.H);
+    }
+    car(c) {
+      const ctx = this.ctx, T = this.T, x = this.X(c.x), y = this.Y(c.y), L = c.len * T, H = T * 0.78;
+      ellipse(ctx, x, y + H * 0.42, L * 0.5, T * 0.12, 'rgba(0,0,0,0.3)');
+      ctx.fillStyle = c.color; rr(ctx, x - L / 2, y - H / 2, L, H, T * 0.16); ctx.fill();
+      ctx.fillStyle = 'rgba(200,230,255,0.85)'; rr(ctx, x - L * 0.22 + c.dir * L * 0.08, y - H * 0.36, L * 0.44, H * 0.72, T * 0.08); ctx.fill();
+      ctx.fillStyle = '#ffe9a0'; circle(ctx, x + c.dir * L * 0.47, y - H * 0.28, T * 0.06, '#ffe9a0'); circle(ctx, x + c.dir * L * 0.47, y + H * 0.28, T * 0.06, '#ffe9a0');
     }
     portal(t) {
       const ctx = this.ctx, T = this.T, cx = this.X(t.x) + T / 2, cy = this.Y(t.y) + T / 2, a = performance.now() / 400;

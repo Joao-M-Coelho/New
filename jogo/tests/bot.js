@@ -19,7 +19,8 @@
     neighbors(x, y) {
       const k = this.s.kitchen, out = [];
       // entrar num portal é um passo que termina no par
-      for (const [dx, dy] of DIRS) { const nx = x + dx, ny = y + dy; if (k.solid(nx, ny)) continue; const n = k.tile(nx, ny); out.push(n.pair ? [n.pair.x, n.pair.y] : [nx, ny]); }
+      const lanes = (this.s.lanes || []).map((L) => L.row);
+      for (const [dx, dy] of DIRS) { const nx = x + dx, ny = y + dy; if (k.solid(nx, ny)) continue; if (dx && lanes.includes(y)) continue; const n = k.tile(nx, ny); out.push(n.pair ? [n.pair.x, n.pair.y] : [nx, ny]); }
       return out;
     }
     bfs() {
@@ -67,6 +68,12 @@
         if (Math.abs(tgt[0] - sx) + Math.abs(tgt[1] - sy) > 1) { // salto por portal: mira o portal vizinho
           const via = DIRS.map(([ddx, ddy]) => k.tile(sx + ddx, sy + ddy)).find((n) => n && n.pair && n.pair.x === tgt[0] && n.pair.y === tgt[1]);
           if (via) tgt = [via.x, via.y];
+        }
+        // carros: espera na calçada se um carro vem chegando
+        const lanes = (this.s.lanes || []).map((L) => L.row);
+        if (lanes.includes(tgt[1]) && !lanes.includes(sy)) {
+          const danger = this.s.lanes.some((L) => L.row === tgt[1] && L.warn) || (this.s.cars || []).some((c) => Math.floor(c.y) === tgt[1] && (tgt[0] + 0.5 - c.x) * c.dir > -1.2 && Math.abs(tgt[0] + 0.5 - c.x) < 4.5);
+          if (danger) return false;
         }
         const tx = tgt[0] + 0.5, ty = tgt[1] + 0.5, dx = tx - p.x, dy = ty - p.y, d = Math.hypot(dx, dy);
         const ice = (k.tile(sx, sy) || {}).ice;

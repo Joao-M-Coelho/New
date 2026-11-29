@@ -14,6 +14,7 @@
     update(dt, inp, session) {
       const P = PP.data.player;
       let mx = inp.mx, my = inp.my;
+      if (this.stun > 0) { this.stun -= dt; mx = my = 0; inp = { ...inp, dash: false }; } // atropelado: tonto por um instante
       const len = Math.hypot(mx, my);
       if (len > 1) { mx /= len; my /= len; } // diagonal normalizada
       const moving = len > 0.15;

@@ -74,6 +74,7 @@
         case 'platform': this.tone(90, 0.3, 'sawtooth', 0.1, 60); this.noise(0.3, 0.15, 300, 0, 0.7); break;
         case 'splash': this.noise(0.5, 0.3, 800, 0, 0.5); this.tone(400, 0.3, 'sine', 0.1, 120); break;
         case 'portal': this.tone(500, 0.25, 'sine', 0.12, 1400); break;
+        case 'horn': this.tone(392, 0.18, 'square', 0.07); this.tone(330, 0.25, 'square', 0.07, null, 0.2); break;
         case 'star': this.tone(1047, 0.25, 'triangle', 0.15, 1568); break;
       }
     }
