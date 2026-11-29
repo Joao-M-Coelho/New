@@ -139,7 +139,13 @@
           const st = this.near(k.stations().filter((t) => !t.item && t.type === I.def(h).station && !t.fire));
           return this.act(st || this.near(all.filter((t) => t.type === 'counter' && !t.item)));
         }
-        if (h.kind === 'ingredient' && this.dest && (this.dest.item || this.dest.type === 'board')) return this.act(this.dest);
+        if (h.kind === 'ingredient') {
+          const ok = (t) => t && t.item && ((t.item.kind === 'plate' && I.canAddPart(t.item, I.key(h))) || (t.item.kind === 'container' && I.canAccept(t.item, h)));
+          if (this.dest && ok(this.dest)) return this.act(this.dest);
+          const alt = this.near(all.filter((t) => t.stage && ok(t)));
+          if (alt) { this.dest = alt; return this.act(alt); }
+          if (h.state === 'whole' && PP.data.ingredients[h.type].chop && this.dest) { const b = this.near(k.of('board').filter((x) => !x.item)); if (b) return this.act(b); }
+        }
         return this.act(trash);
       }
       this.dest = null;
