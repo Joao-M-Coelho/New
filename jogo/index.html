@@ -40,6 +40,11 @@
   .level { border: 2px solid var(--line); border-radius: 16px; padding: 14px 16px; display: grid; gap: 6px; }
   .level .tag { font: 800 13px var(--display); color: #fff; background: var(--tomato); border-radius: 8px; padding: 2px 8px; justify-self: start; letter-spacing: .05em; }
   .level h3 { font-size: 24px; }
+  .level .tag.new { background: #d9431f; }
+  .levels { display: flex; flex-wrap: wrap; gap: 8px; }
+  .levels button { display: grid; gap: 0; padding: 8px 14px; min-width: 92px; text-align: left; font-size: 17px; }
+  .levels button small { font: 700 12px var(--body); letter-spacing: .04em; opacity: .8; }
+  .levels button[disabled] { opacity: .45; }
   .meta { font-size: 14px; color: var(--muted); font-weight: 700; font-variant-numeric: tabular-nums; }
   .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
   .seg { display: flex; gap: 6px; }
@@ -80,10 +85,11 @@
 <div id="menu" class="screen">
   <div class="card">
     <h1><span>Cozinha cooperativa</span>Panela de Pressão</h1>
+    <div class="levels" id="level-list" role="group" aria-label="Fases"></div>
     <div class="level">
-      <span class="tag">FASE 1-1</span>
-      <h3>Cantina da Esquina</h3>
-      <p>Corte 3 tomates, cozinhe na panela, sirva num prato e entregue na janela. Os pratos voltam sujos: lave na pia. Atenda os pedidos na ordem para fazer combo.</p>
+      <div class="row"><span class="tag" id="level-tag"></span><span class="tag new" id="level-new" hidden></span></div>
+      <h3 id="level-name"></h3>
+      <p id="level-intro"></p>
       <div class="meta" id="level-goals"></div>
       <div class="meta" id="level-record"></div>
     </div>
@@ -130,8 +136,10 @@
       <dt>Gorjetas</dt><dd id="res-tips">0</dd>
       <dt>Maior combo</dt><dd id="res-combo">x0</dd>
       <dt>Panelas queimadas</dt><dd id="res-burnt">0</dd>
+      <dt>Incêndios</dt><dd id="res-fires">0</dd>
     </dl>
     <div class="stack">
+      <button class="primary" id="btn-next" hidden>Próxima fase</button>
       <button class="primary" id="btn-again">Jogar de novo (R)</button>
       <button id="btn-menu">Menu</button>
     </div>

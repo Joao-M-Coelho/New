@@ -1,7 +1,7 @@
 // LevelManager: transforma o mapa da fase em estações reais com estado.
 (function () {
   const PP = (window.PP = window.PP || {});
-  const LEGEND = { '#': 'counter', '.': 'floor', T: 'crate', O: 'crate', M: 'crate', C: 'board', S: 'stove', P: 'pass', R: 'return', W: 'sink', D: 'rack', X: 'trash' };
+  const LEGEND = { '#': 'counter', '.': 'floor', T: 'crate', O: 'crate', M: 'crate', E: 'counter', C: 'board', S: 'stove', P: 'pass', R: 'return', W: 'sink', D: 'rack', X: 'trash' };
   const CRATE = { T: 'tomato', O: 'onion', M: 'mushroom' };
 
   class Kitchen {
@@ -20,6 +20,7 @@
           const t = { x, y, type, item: null };
           if (type === 'crate') t.ingredient = CRATE[ch];
           if (type === 'stove') t.item = PP.items.pot();
+          if (ch === 'E') t.item = PP.items.extinguisher();
           if (type === 'return') t.dirty = 0;
           if (type === 'sink') { t.dirty = 0; t.wash = 0; }
           if (type === 'rack') t.clean = 0;

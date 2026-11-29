@@ -21,6 +21,7 @@
       $('btn-quit').addEventListener('click', () => this.menu());
       $('btn-again').addEventListener('click', () => this.start());
       $('btn-menu').addEventListener('click', () => this.menu());
+      $('btn-next').addEventListener('click', () => { this.app.levelIndex++; this.start(); });
       $('btn-sound').addEventListener('click', () => {
         const on = !app.audio.enabled; app.audio.enabled = on;
         PP.save.data.settings.sound = on; PP.save.store();
@@ -51,7 +52,36 @@
       $('pad-warning').textContent = `Conecte ${n} gamepads para ${n} jogadores (conectados agora: ${pads}). Aperte um botão no gamepad para ele aparecer.`;
       this.updateRecord();
     },
+    // Fase N libera quando a anterior tem pelo menos 1 estrela (com qualquer nº de jogadores).
+    unlocked(i) {
+      if (i === 0) return true;
+      const prev = PP.save.data.levels[PP.data.levels[i - 1].id] || {};
+      return Object.values(prev).some((r) => r.stars >= 1);
+    },
+    bestStars(i) { const lv = PP.save.data.levels[PP.data.levels[i].id] || {}; return Math.max(0, ...Object.values(lv).map((r) => r.stars)); },
+    renderLevels() {
+      const list = $('level-list');
+      list.innerHTML = '';
+      PP.data.levels.forEach((lv, i) => {
+        const b = document.createElement('button');
+        const open = this.unlocked(i), st = this.bestStars(i);
+        b.id = 'lvl-' + lv.id;
+        b.disabled = !open;
+        b.setAttribute('aria-pressed', String(i === this.app.levelIndex));
+        b.innerHTML = `<span>${lv.id}</span><small>${open ? '★'.repeat(st) + '☆'.repeat(3 - st) : 'Bloqueada'}</small>`;
+        b.title = open ? lv.name : 'Ganhe 1 estrela na fase anterior';
+        b.addEventListener('click', () => { this.app.levelIndex = i; this.renderLevels(); this.updateRecord(); this.app.toMenu(); });
+        list.appendChild(b);
+      });
+      const def = PP.data.levels[this.app.levelIndex];
+      $('level-tag').textContent = 'FASE ' + def.id;
+      $('level-name').textContent = def.name;
+      $('level-intro').textContent = def.intro;
+      $('level-new').hidden = !def.newMechanic;
+      $('level-new').textContent = def.newMechanic ? 'NOVO: ' + def.newMechanic.toUpperCase() : '';
+    },
     updateRecord() {
+      this.renderLevels();
       const def = PP.data.levels[this.app.levelIndex];
       const rec = PP.save.record(def.id, this.players);
       const th = def.stars[this.players];
@@ -80,6 +110,11 @@
         $('res-tips').textContent = r.stats.tips;
         $('res-combo').textContent = 'x' + r.stats.maxCombo;
         $('res-burnt').textContent = r.stats.burnt;
+        $('res-fires').textContent = r.stats.fires || 0;
+        const idx = PP.data.levels.indexOf(r.level);
+        const hasNext = idx >= 0 && idx + 1 < PP.data.levels.length && this.unlocked(idx + 1);
+        $('btn-next').hidden = !hasNext;
+        if (hasNext && r.stars >= 1 && idx + 1 === PP.data.levels.length - 1 && !this.bestStars(idx + 1)) this.app.audio.play('star');
         $('res-record').textContent = save.isRecord ? 'Novo recorde!' : `Recorde: ${Math.max(save.previous, r.score)} pts`;
         $('res-record').classList.toggle('new', save.isRecord);
         $('res-title').textContent = r.stars === 3 ? 'Serviço impecável!' : r.stars > 0 ? 'Turno concluído!' : 'Cozinha em apuros';
@@ -90,10 +125,10 @@
           if (i < r.stars) setTimeout(() => { el.classList.add('on'); this.app.audio.play('star'); }, 350 + i * 380);
         });
         this.resultsReady = false;
-        $('btn-again').disabled = $('btn-menu').disabled = true;
+        $('btn-again').disabled = $('btn-menu').disabled = $('btn-next').disabled = true;
         this.show('results');
         // Evita que um aperto atrasado de Espaço pule a tela de resultado.
-        setTimeout(() => { this.resultsReady = true; $('btn-again').disabled = $('btn-menu').disabled = false; $('btn-again').focus(); }, 900);
+        setTimeout(() => { this.resultsReady = true; $('btn-again').disabled = $('btn-menu').disabled = $('btn-next').disabled = false; ($('btn-next').hidden ? $('btn-again') : $('btn-next')).focus(); }, this.app.test ? 0 : 900);
       }, this.app.test ? 0 : 1400);
     },
   });

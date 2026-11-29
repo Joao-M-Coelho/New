@@ -12,6 +12,8 @@
     pot: { perIngredient: 4, capacity: 3, warnAfter: 5, burnAfter: 11 },
     washTime: 1.8,
   };
+  // Incêndio: panela queimada no fogão pega fogo; o fogo se espalha até ser apagado.
+  PP.data.fire = { igniteAfter: 4, spreadEvery: 7, extinguishTime: 0.9, reach: 2.2, noSpread: ['sink', 'pass', 'return'] };
   PP.data.scoring = { expirePenalty: 10, maxTip: 8, maxCombo: 4 };
   PP.data.player = {
     radius: 0.3, speed: 4.6, accel: 30, decel: 40,

@@ -35,6 +35,11 @@
   .level { border: 2px solid var(--line); border-radius: 16px; padding: 14px 16px; display: grid; gap: 6px; }
   .level .tag { font: 800 13px var(--display); color: #fff; background: var(--tomato); border-radius: 8px; padding: 2px 8px; justify-self: start; letter-spacing: .05em; }
   .level h3 { font-size: 24px; }
+  .level .tag.new { background: #d9431f; }
+  .levels { display: flex; flex-wrap: wrap; gap: 8px; }
+  .levels button { display: grid; gap: 0; padding: 8px 14px; min-width: 92px; text-align: left; font-size: 17px; }
+  .levels button small { font: 700 12px var(--body); letter-spacing: .04em; opacity: .8; }
+  .levels button[disabled] { opacity: .45; }
   .meta { font-size: 14px; color: var(--muted); font-weight: 700; font-variant-numeric: tabular-nums; }
   .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
   .seg { display: flex; gap: 6px; }
@@ -73,10 +78,11 @@
 <div id="menu" class="screen">
   <div class="card">
     <h1><span>Cozinha cooperativa</span>Panela de Pressão</h1>
+    <div class="levels" id="level-list" role="group" aria-label="Fases"></div>
     <div class="level">
-      <span class="tag">FASE 1-1</span>
-      <h3>Cantina da Esquina</h3>
-      <p>Corte 3 tomates, cozinhe na panela, sirva num prato e entregue na janela. Os pratos voltam sujos: lave na pia. Atenda os pedidos na ordem para fazer combo.</p>
+      <div class="row"><span class="tag" id="level-tag"></span><span class="tag new" id="level-new" hidden></span></div>
+      <h3 id="level-name"></h3>
+      <p id="level-intro"></p>
       <div class="meta" id="level-goals"></div>
       <div class="meta" id="level-record"></div>
     </div>
@@ -123,8 +129,10 @@
       <dt>Gorjetas</dt><dd id="res-tips">0</dd>
       <dt>Maior combo</dt><dd id="res-combo">x0</dd>
       <dt>Panelas queimadas</dt><dd id="res-burnt">0</dd>
+      <dt>Incêndios</dt><dd id="res-fires">0</dd>
     </dl>
     <div class="stack">
+      <button class="primary" id="btn-next" hidden>Próxima fase</button>
       <button class="primary" id="btn-again">Jogar de novo (R)</button>
       <button id="btn-menu">Menu</button>
     </div>
@@ -181,6 +189,8 @@
     pot: { perIngredient: 4, capacity: 3, warnAfter: 5, burnAfter: 11 },
     washTime: 1.8,
   };
+  // Incêndio: panela queimada no fogão pega fogo; o fogo se espalha até ser apagado.
+  PP.data.fire = { igniteAfter: 4, spreadEvery: 7, extinguishTime: 0.9, reach: 2.2, noSpread: ['sink', 'pass', 'return'] };
   PP.data.scoring = { expirePenalty: 10, maxTip: 8, maxCombo: 4 };
   PP.data.player = {
     radius: 0.3, speed: 4.6, accel: 30, decel: 40,
@@ -231,6 +241,7 @@
 //   .  chão          #  balcão          T  caixa de tomates   O cebolas   M cogumelos
 //   C  tábua de corte  S  fogão com panela  P  janela de entrega
 //   R  retorno de pratos sujos  W  pia  D  escorredor (pratos limpos)  X  lixeira
+//   E  balcão com extintor
 (function () {
   const PP = (window.PP = window.PP || {});
   PP.data = PP.data || {};
@@ -257,6 +268,29 @@
       // Calibrado com o robô de teste: solo perfeito ≈ 278, dupla perfeita ≈ 381.
       stars: { 1: [60, 140, 210], 2: [80, 180, 280], 3: [90, 200, 310], 4: [100, 220, 340] },
       spawns: [[2.5, 1.5], [8.5, 1.5], [2.5, 4.5], [8.5, 4.5]],
+    },
+    {
+      id: '1-2',
+      world: 1,
+      name: 'Bistrô do Viaduto',
+      intro: 'Chegou a sopa de cebola. Não misture os ingredientes na mesma panela. Panela queimada esquecida no fogão pega fogo: pegue o extintor e segure "usar" para apagar.',
+      newMechanic: 'Fogo e extintor',
+      map: [
+        '##SSS##CC###',
+        '#..........#',
+        'T..........P',
+        'O...##E#...R',
+        '#..........#',
+        '##X##WD#####',
+      ],
+      duration: 180,
+      recipes: ['tomato_soup', 'onion_soup'],
+      plates: 4,
+      plateReturnDelay: 6,
+      orders: { initial: 2, max: 4, interval: { 1: 22, 2: 18, 3: 16, 4: 14 }, expire: 90, emptyDelay: 2 },
+      // Robô: solo perfeito ≈ 210, dupla ≈ 370 (mais caminhada e duas receitas).
+      stars: { 1: [50, 120, 170], 2: [80, 170, 270], 3: [90, 190, 300], 4: [100, 210, 330] },
+      spawns: [[1.5, 1.5], [10.5, 1.5], [1.5, 4.5], [10.5, 4.5]],
     },
   ];
 })();
@@ -409,6 +443,10 @@
         case 'go': this.tone(523, 0.12, 'square', 0.1); this.tone(1047, 0.3, 'square', 0.1, null, 0.12); break;
         case 'count': this.tone(523, 0.1, 'square', 0.08); break;
         case 'end': [784, 659, 523, 392].forEach((f, i) => this.tone(f, 0.2, 'triangle', 0.15, null, i * 0.12)); this.noise(0.5, 0.2, 1500, 0.5); break;
+        case 'fire': this.noise(0.8, 0.3, 300, 0, 0.6); this.tone(110, 0.6, 'sawtooth', 0.08, 60); break;
+        case 'alarm': this.tone(880, 0.12, 'square', 0.07); this.tone(660, 0.12, 'square', 0.07, null, 0.14); break;
+        case 'spray': this.noise(0.14, 0.12, 5000, 0, 0.4); break;
+        case 'putOut': this.noise(0.4, 0.2, 1500, 0, 0.5); this.tone(700, 0.15, 'sine', 0.1, 1200, 0.1); break;
         case 'star': this.tone(1047, 0.25, 'triangle', 0.15, 1568); break;
       }
     }
@@ -466,6 +504,7 @@
     pot: () => ({ id: nextId++, kind: 'pot', contents: [], cook: 0, burnt: false, notified: 'empty', warnT: 0 }),
     plate: () => ({ id: nextId++, kind: 'plate', food: null }),
     dirtyStack: (n) => ({ id: nextId++, kind: 'dirtyStack', n }),
+    extinguisher: () => ({ id: nextId++, kind: 'extinguisher' }),
 
     potRequired: (p) => p.contents.length * potCfg().perIngredient,
     potState(p) {
@@ -483,7 +522,7 @@
         ing.state === 'chopped' && PP.data.ingredients[ing.type].cook === 'pot';
     },
     potServable(p) { const s = I.potState(p); return s === 'ready' || s === 'overcooking'; },
-    resetPot(p) { p.contents = []; p.cook = 0; p.burnt = false; p.notified = 'empty'; p.warnT = 0; },
+    resetPot(p) { p.contents = []; p.cook = 0; p.burnt = false; p.doused = false; p.notified = 'empty'; p.warnT = 0; },
     pourPot(pot, plate) {
       plate.food = { kind: 'soup', ingredients: pot.contents.slice(), burnt: false };
       I.resetPot(pot);
@@ -495,7 +534,7 @@
 // LevelManager: transforma o mapa da fase em estações reais com estado.
 (function () {
   const PP = (window.PP = window.PP || {});
-  const LEGEND = { '#': 'counter', '.': 'floor', T: 'crate', O: 'crate', M: 'crate', C: 'board', S: 'stove', P: 'pass', R: 'return', W: 'sink', D: 'rack', X: 'trash' };
+  const LEGEND = { '#': 'counter', '.': 'floor', T: 'crate', O: 'crate', M: 'crate', E: 'counter', C: 'board', S: 'stove', P: 'pass', R: 'return', W: 'sink', D: 'rack', X: 'trash' };
   const CRATE = { T: 'tomato', O: 'onion', M: 'mushroom' };
 
   class Kitchen {
@@ -514,6 +553,7 @@
           const t = { x, y, type, item: null };
           if (type === 'crate') t.ingredient = CRATE[ch];
           if (type === 'stove') t.item = PP.items.pot();
+          if (ch === 'E') t.item = PP.items.extinguisher();
           if (type === 'return') t.dirty = 0;
           if (type === 'sink') { t.dirty = 0; t.wash = 0; }
           if (type === 'rack') t.clean = 0;
@@ -662,6 +702,7 @@
       const t = X.target(p, s.kitchen);
       const h = p.held;
       if (!t) { if (h) s.deny(p.x, p.y - 0.6, 'Coloque num balcão'); return; }
+      if (t.fire) return s.denyTile(t, 'Apague o fogo!');
       switch (t.type) {
         case 'crate':
           if (!h) { p.held = I().ingredient(t.ingredient); s.sfx('pick'); return; }
@@ -703,6 +744,7 @@
             if (!h.food) return s.denyTile(t, 'Prato vazio');
             h.food = null; s.stats.wasted++; s.sfx('trash'); return;
           }
+          if (h.kind === 'extinguisher') return s.denyTile(t, 'O extintor é útil!');
           return s.denyTile(t, 'Leve para a pia');
       }
     },
@@ -755,9 +797,30 @@
       I().pourPot(pot, plate); s.sfx('pour'); return true;
     },
 
+    // Extintor: jato à frente do cozinheiro, alcança até ~2 blocos.
+    spray(p, s, dt) {
+      const F = PP.data.fire, k = s.kitchen;
+      p.working = 'spray';
+      const hit = new Set();
+      const t0 = X.target(p, k); if (t0) hit.add(t0);
+      for (let d = 0.7; d <= F.reach; d += 0.35) { const t = k.tile(Math.floor(p.x + p.fx * d), Math.floor(p.y + p.fy * d)); if (t) hit.add(t); }
+      for (const t of hit) {
+        if (!t.fire) continue;
+        t.fire.hp -= dt / F.extinguishTime;
+        if (t.fire.hp <= 0) { t.fire = null; t.burnT = 0; if (t.item && t.item.kind === 'pot' && t.item.burnt) t.item.doused = true; s.sfx('putOut'); s.puff(t.x + 0.5, t.y + 0.3, '#e8f4ff', 10); s.float(t.x + 0.5, t.y - 0.2, 'Apagado!', '#9fe0ff', 0.9); }
+      }
+      p.sfxT -= dt;
+      if (p.sfxT <= 0) { p.sfxT = 0.12; s.sfx('spray'); }
+      for (let i = 0; i < 2; i++) {
+        const sp = 4 + Math.random() * 2, a = Math.atan2(p.fy, p.fx) + (Math.random() - 0.5) * 0.5;
+        s.particle({ x: p.x + p.fx * 0.4, y: p.y + p.fy * 0.4 - 0.2, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.4, max: 0.4, color: 'rgba(235,245,255,0.85)', size: 0.07, grow: 0.25, kind: 'smoke' });
+      }
+    },
+
     // Ação contínua (segurar o botão): cortar e lavar. Exige mãos livres.
     use(p, s, dt, busy) {
       p.working = null;
+      if (p.held && p.held.kind === 'extinguisher') return X.spray(p, s, dt);
       if (p.held) return;
       const t = X.target(p, s.kitchen);
       if (!t || busy.has(t)) return;
@@ -785,12 +848,47 @@
 (function () {
   const PP = (window.PP = window.PP || {});
   PP.stations = {
+    ignite(s, t) {
+      if (t.fire) return;
+      t.fire = { hp: 1, spread: PP.data.fire.spreadEvery };
+      s.stats.fires++;
+      s.sfx('fire'); s.banner('Fogo na cozinha!', '#ff8a3d'); s.shake = 0.25;
+    },
+    fire(s, dt) {
+      const F = PP.data.fire, k = s.kitchen;
+      let burning = 0;
+      for (const row of k.tiles) for (const t of row) {
+        if (!t.fire) continue;
+        burning++;
+        if (t.fire.hp < 1) t.fire.hp = Math.min(1, t.fire.hp + dt * 0.15); // fogo volta se o jato parar cedo
+        if (Math.random() < dt * 10) s.particle({ x: t.x + 0.2 + Math.random() * 0.6, y: t.y + 0.5, vx: (Math.random() - 0.5) * 0.4, vy: -1.6 - Math.random(), life: 0.5, max: 0.5, color: Math.random() < 0.5 ? '#ffb347' : '#ff6a2b', size: 0.09, grow: -0.1, kind: 'dot' });
+        if (Math.random() < dt * 2) s.smoke(t.x + 0.5, t.y - 0.1, 0.5);
+        t.fire.spread -= dt;
+        if (t.fire.spread <= 0) {
+          t.fire.spread = F.spreadEvery;
+          const opts = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => k.tile(t.x + dx, t.y + dy))
+            .filter((n) => n && n.type !== 'floor' && !n.fire && !F.noSpread.includes(n.type));
+          if (opts.length) PP.stations.ignite(s, opts[Math.floor(s.rng() * opts.length)]);
+        }
+      }
+      s.fireAlarm = (s.fireAlarm || 0) - dt;
+      if (burning && s.fireAlarm <= 0) { s.sfx('alarm'); s.fireAlarm = 1.1; }
+      s.burning = burning;
+    },
     update(s, dt) {
       const cfg = PP.data.cooking.pot, I = PP.items;
+      PP.stations.fire(s, dt);
       for (const t of s.kitchen.of('stove')) {
         const pot = t.item;
+        if (!pot || pot.kind !== 'pot' || !pot.burnt) t.burnT = 0;
         if (!pot || pot.kind !== 'pot') continue;
-        if (pot.burnt) { if (Math.random() < dt * 6) s.smoke(t.x + 0.5, t.y + 0.1); continue; }
+        if (pot.burnt) {
+          if (Math.random() < dt * 6) s.smoke(t.x + 0.5, t.y + 0.1);
+          // Panela queimada esquecida no fogão vira incêndio.
+          t.burnT = (t.burnT || 0) + dt;
+          if (!t.fire && !pot.doused && t.burnT >= PP.data.fire.igniteAfter) PP.stations.ignite(s, t);
+          continue;
+        }
         if (!pot.contents.length) continue;
         if (I.potState(pot) === 'waiting') { pot.notified = 'waiting'; continue; }
         pot.cook += dt;
@@ -900,15 +998,15 @@
       this.timeLeft = def.duration; this.elapsed = 0;
       this.state = 'countdown'; this.countdown = 2.6; this.lastCount = 4;
       this.paused = false; this.score = 0; this.shake = 0;
-      this.stats = { delivered: 0, failed: 0, tips: 0, maxCombo: 0, burnt: 0, wasted: 0, chopped: 0 };
+      this.stats = { delivered: 0, failed: 0, tips: 0, maxCombo: 0, burnt: 0, wasted: 0, chopped: 0, fires: 0 };
       this.returns = []; this.fx = []; this.floaters = []; this.banners = [];
       this.lastTick = Math.ceil(def.duration);
-      this.result = null;
+      this.result = null; this.burning = 0;
     }
     // ---- feedback ----
     sfx(n) { if (this.audio) this.audio.play(n); }
     float(x, y, text, color, scale = 1) { this.floaters.push({ x, y, text, color, scale, life: 1.2, max: 1.2 }); }
-    banner(text, color) { this.banners.push({ text, color, life: 1.8 }); if (this.banners.length > 3) this.banners.shift(); }
+    banner(text, color) { const same = this.banners.find((b) => b.text === text); if (same) { same.life = 1.8; return; } this.banners.push({ text, color, life: 1.8 }); if (this.banners.length > 3) this.banners.shift(); }
     deny(x, y, text) {
       this.sfx('deny');
       if (!this.floaters.some((f) => f.text === text && f.life > 0.9)) this.float(x, y, text, '#ffb3a7', 0.8);
@@ -1168,6 +1266,7 @@
           break;
       }
       if (t.item) this.item(t.item, cx, cy - T * 0.04, T, s, overlays, true);
+      if (t.fire) overlays.push(() => this.flames(cx, y + T * 0.75, T, s, t));
       if (hl) {
         const pulse = 0.6 + Math.sin(s.elapsed * 8) * 0.25;
         hl.forEach((col, i) => {
@@ -1179,6 +1278,33 @@
       }
     }
 
+    flames(cx, base, T, s, t) {
+      const ctx = this.ctx, k = Math.max(0.35, t.fire.hp);
+      ctx.fillStyle = `rgba(255,90,30,${0.18 + Math.sin(s.elapsed * 9 + t.x) * 0.06})`;
+      ctx.fillRect(cx - T / 2, base - T * 0.75, T, T);
+      const tongues = [[-0.24, 0.55, 0], [0, 0.85, 1.7], [0.24, 0.6, 3.1], [-0.1, 0.4, 4.4], [0.12, 0.45, 5.2]];
+      for (const [dx, h, ph] of tongues) {
+        const fl = 0.8 + Math.sin(s.elapsed * 13 + ph + t.y) * 0.2;
+        const hh = T * h * fl * k, w = T * 0.2 * k, x = cx + dx * T;
+        for (const [col, sc] of [['#ff5a1f', 1], ['#ffb02e', 0.65], ['#fff1a8', 0.32]]) {
+          ctx.fillStyle = col; ctx.beginPath();
+          ctx.moveTo(x - w * sc, base);
+          ctx.quadraticCurveTo(x - w * sc, base - hh * sc * 0.6, x + Math.sin(s.elapsed * 7 + ph) * w * 0.4, base - hh * sc);
+          ctx.quadraticCurveTo(x + w * sc, base - hh * sc * 0.6, x + w * sc, base);
+          ctx.closePath(); ctx.fill();
+        }
+      }
+      if (t.fire.hp < 1) this.bar(cx, base - T * 1.05, t.fire.hp, '#ff6a2b');
+    }
+    extinguisher(cx, cy, T) {
+      const ctx = this.ctx;
+      ctx.fillStyle = '#9d1f17'; rr(ctx, cx - T * 0.11, cy - T * 0.2, T * 0.24, T * 0.44, T * 0.1); ctx.fill();
+      ctx.fillStyle = '#e0352a'; rr(ctx, cx - T * 0.13, cy - T * 0.22, T * 0.24, T * 0.44, T * 0.1); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.fillRect(cx - T * 0.13, cy - T * 0.02, T * 0.24, T * 0.07);
+      ctx.fillStyle = '#2b2b2b'; ctx.fillRect(cx - T * 0.05, cy - T * 0.3, T * 0.08, T * 0.09);
+      ctx.strokeStyle = '#2b2b2b'; ctx.lineWidth = Math.max(2, T * 0.04); ctx.beginPath();
+      ctx.moveTo(cx, cy - T * 0.27); ctx.quadraticCurveTo(cx + T * 0.2, cy - T * 0.3, cx + T * 0.17, cy - T * 0.1); ctx.stroke();
+    }
     knife(x, y, T) {
       const ctx = this.ctx;
       ctx.save(); ctx.translate(x, y); ctx.rotate(-0.6);
@@ -1223,6 +1349,7 @@
       } else if (it.kind === 'pot') this.pot(it, cx, cy, T, s, overlays);
       else if (it.kind === 'plate') this.plate(it, cx, cy, T, false);
       else if (it.kind === 'dirtyStack') this.plateStack(cx, cy, T, it.n, true);
+      else if (it.kind === 'extinguisher') this.extinguisher(cx, cy, T);
     }
     ingredient(it, cx, cy, T) {
       const ctx = this.ctx, def = PP.data.ingredients[it.type], r = T * 0.2;
@@ -1408,6 +1535,13 @@
         ctx.fillStyle = C.amber; rr(ctx, cx0, H - 50, 104, 40, 12); ctx.fill();
         ctx.fillStyle = '#2a1a00'; ctx.font = `800 20px ${FD}`; ctx.textAlign = 'center'; ctx.fillText('Combo x' + s.orders.combo, cx0 + 52, H - 23);
       }
+      if (s.burning && s.state === 'playing') {
+        ctx.globalAlpha = 0.75 + Math.sin(s.elapsed * 10) * 0.25;
+        ctx.fillStyle = '#d9431f'; rr(ctx, W / 2 - 92, H - 50, 184, 40, 12); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.font = `800 20px ${FD}`; ctx.textAlign = 'center';
+        ctx.fillText(s.burning > 1 ? `Fogo! (${s.burning} focos)` : 'Fogo!', W / 2, H - 23);
+        ctx.globalAlpha = 1;
+      }
       // Faixas de aviso
       s.banners.forEach((b, i) => {
         const a = Math.min(1, b.life / 0.4);
@@ -1493,6 +1627,7 @@
       $('btn-quit').addEventListener('click', () => this.menu());
       $('btn-again').addEventListener('click', () => this.start());
       $('btn-menu').addEventListener('click', () => this.menu());
+      $('btn-next').addEventListener('click', () => { this.app.levelIndex++; this.start(); });
       $('btn-sound').addEventListener('click', () => {
         const on = !app.audio.enabled; app.audio.enabled = on;
         PP.save.data.settings.sound = on; PP.save.store();
@@ -1523,7 +1658,36 @@
       $('pad-warning').textContent = `Conecte ${n} gamepads para ${n} jogadores (conectados agora: ${pads}). Aperte um botão no gamepad para ele aparecer.`;
       this.updateRecord();
     },
+    // Fase N libera quando a anterior tem pelo menos 1 estrela (com qualquer nº de jogadores).
+    unlocked(i) {
+      if (i === 0) return true;
+      const prev = PP.save.data.levels[PP.data.levels[i - 1].id] || {};
+      return Object.values(prev).some((r) => r.stars >= 1);
+    },
+    bestStars(i) { const lv = PP.save.data.levels[PP.data.levels[i].id] || {}; return Math.max(0, ...Object.values(lv).map((r) => r.stars)); },
+    renderLevels() {
+      const list = $('level-list');
+      list.innerHTML = '';
+      PP.data.levels.forEach((lv, i) => {
+        const b = document.createElement('button');
+        const open = this.unlocked(i), st = this.bestStars(i);
+        b.id = 'lvl-' + lv.id;
+        b.disabled = !open;
+        b.setAttribute('aria-pressed', String(i === this.app.levelIndex));
+        b.innerHTML = `<span>${lv.id}</span><small>${open ? '★'.repeat(st) + '☆'.repeat(3 - st) : 'Bloqueada'}</small>`;
+        b.title = open ? lv.name : 'Ganhe 1 estrela na fase anterior';
+        b.addEventListener('click', () => { this.app.levelIndex = i; this.renderLevels(); this.updateRecord(); this.app.toMenu(); });
+        list.appendChild(b);
+      });
+      const def = PP.data.levels[this.app.levelIndex];
+      $('level-tag').textContent = 'FASE ' + def.id;
+      $('level-name').textContent = def.name;
+      $('level-intro').textContent = def.intro;
+      $('level-new').hidden = !def.newMechanic;
+      $('level-new').textContent = def.newMechanic ? 'NOVO: ' + def.newMechanic.toUpperCase() : '';
+    },
     updateRecord() {
+      this.renderLevels();
       const def = PP.data.levels[this.app.levelIndex];
       const rec = PP.save.record(def.id, this.players);
       const th = def.stars[this.players];
@@ -1552,6 +1716,11 @@
         $('res-tips').textContent = r.stats.tips;
         $('res-combo').textContent = 'x' + r.stats.maxCombo;
         $('res-burnt').textContent = r.stats.burnt;
+        $('res-fires').textContent = r.stats.fires || 0;
+        const idx = PP.data.levels.indexOf(r.level);
+        const hasNext = idx >= 0 && idx + 1 < PP.data.levels.length && this.unlocked(idx + 1);
+        $('btn-next').hidden = !hasNext;
+        if (hasNext && r.stars >= 1 && idx + 1 === PP.data.levels.length - 1 && !this.bestStars(idx + 1)) this.app.audio.play('star');
         $('res-record').textContent = save.isRecord ? 'Novo recorde!' : `Recorde: ${Math.max(save.previous, r.score)} pts`;
         $('res-record').classList.toggle('new', save.isRecord);
         $('res-title').textContent = r.stars === 3 ? 'Serviço impecável!' : r.stars > 0 ? 'Turno concluído!' : 'Cozinha em apuros';
@@ -1562,10 +1731,10 @@
           if (i < r.stars) setTimeout(() => { el.classList.add('on'); this.app.audio.play('star'); }, 350 + i * 380);
         });
         this.resultsReady = false;
-        $('btn-again').disabled = $('btn-menu').disabled = true;
+        $('btn-again').disabled = $('btn-menu').disabled = $('btn-next').disabled = true;
         this.show('results');
         // Evita que um aperto atrasado de Espaço pule a tela de resultado.
-        setTimeout(() => { this.resultsReady = true; $('btn-again').disabled = $('btn-menu').disabled = false; $('btn-again').focus(); }, 900);
+        setTimeout(() => { this.resultsReady = true; $('btn-again').disabled = $('btn-menu').disabled = $('btn-next').disabled = false; ($('btn-next').hidden ? $('btn-again') : $('btn-next')).focus(); }, this.app.test ? 0 : 900);
       }, this.app.test ? 0 : 1400);
     },
   });

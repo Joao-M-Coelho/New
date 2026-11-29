@@ -12,15 +12,15 @@
       this.timeLeft = def.duration; this.elapsed = 0;
       this.state = 'countdown'; this.countdown = 2.6; this.lastCount = 4;
       this.paused = false; this.score = 0; this.shake = 0;
-      this.stats = { delivered: 0, failed: 0, tips: 0, maxCombo: 0, burnt: 0, wasted: 0, chopped: 0 };
+      this.stats = { delivered: 0, failed: 0, tips: 0, maxCombo: 0, burnt: 0, wasted: 0, chopped: 0, fires: 0 };
       this.returns = []; this.fx = []; this.floaters = []; this.banners = [];
       this.lastTick = Math.ceil(def.duration);
-      this.result = null;
+      this.result = null; this.burning = 0;
     }
     // ---- feedback ----
     sfx(n) { if (this.audio) this.audio.play(n); }
     float(x, y, text, color, scale = 1) { this.floaters.push({ x, y, text, color, scale, life: 1.2, max: 1.2 }); }
-    banner(text, color) { this.banners.push({ text, color, life: 1.8 }); if (this.banners.length > 3) this.banners.shift(); }
+    banner(text, color) { const same = this.banners.find((b) => b.text === text); if (same) { same.life = 1.8; return; } this.banners.push({ text, color, life: 1.8 }); if (this.banners.length > 3) this.banners.shift(); }
     deny(x, y, text) {
       this.sfx('deny');
       if (!this.floaters.some((f) => f.text === text && f.life > 0.9)) this.float(x, y, text, '#ffb3a7', 0.8);

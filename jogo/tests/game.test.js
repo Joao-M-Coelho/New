@@ -47,10 +47,9 @@ function assert(c, msg) { if (!c) throw new Error(msg); }
       state: s.state, score: s.score, timeLeft: s.timeLeft, orders: s.orders.list.map((o) => ({ r: o.recipe, left: o.left })), combo: s.orders.combo,
       held: s.players.map((p) => p.held && JSON.parse(JSON.stringify(p.held))),
       pos: s.players.map((p) => ({ x: p.x, y: p.y })),
-      board: t(3, 0).item && JSON.parse(JSON.stringify(t(3, 0).item)),
-      pot1: JSON.parse(JSON.stringify(t(7, 0).item)), pot2: JSON.parse(JSON.stringify(t(8, 0).item)),
-      counter: (x, y) => null,
-      rack: t(5, 6).clean, sink: t(4, 6).dirty, ret: t(10, 4).dirty, returns: s.returns.length,
+      board: k.of('board')[0].item && JSON.parse(JSON.stringify(k.of('board')[0].item)),
+      pot1: JSON.parse(JSON.stringify(k.of('stove')[0].item)), pot2: JSON.parse(JSON.stringify(k.of('stove')[1].item)),
+      rack: k.of('rack')[0].clean, sink: k.of('sink')[0].dirty, ret: k.of('return')[0].dirty, returns: s.returns.length,
       plates: s.countPlates(), pots: s.countPots(), stats: s.stats,
     };
   });
@@ -385,6 +384,109 @@ function assert(c, msg) { if (!c) throw new Error(msg); }
     await p2.keyboard.press('Escape'); await p2.waitForTimeout(100);
     assert(await p2.evaluate(() => PP.app.session.paused), 'Esc não pausou');
     await p2.close();
+  });
+  // ---------------- Fase 1-2 ----------------
+  console.log('\nFase 1-2 (fogo e segunda receita)\n');
+  const start2 = async (players = 1, seed = 11) => {
+    await ev(([n, seed]) => { PP.app.levelIndex = 1; PP.UI.players = n; PP.UI.start(); PP.app.start(1, n, seed); }, [players, seed]);
+    await advance(2.8);
+  };
+  const tileItem = (x, y) => ev(([x, y]) => { const t = PP.app.session.kitchen.tile(x, y); return { item: t.item && JSON.parse(JSON.stringify(t.item)), fire: t.fire && { ...t.fire } }; }, [x, y]);
+  await test('1-2 desbloqueio: bloqueada sem estrela na 1-1, libera com 1 estrela', async () => {
+    const a = await ev(() => { localStorage.clear(); PP.save.load(); PP.UI.menu(); return document.getElementById('lvl-1-2').disabled; });
+    const b = await ev(() => { PP.save.submit('1-1', 1, 70, 1); PP.UI.menu(); return document.getElementById('lvl-1-2').disabled; });
+    assert(a === true && b === false, `bloqueio ${a} → ${b}`);
+  });
+  await test('1-2 "Próxima fase" aparece no resultado da 1-1 quando liberada', async () => {
+    await ev(() => { PP.app.levelIndex = 0; PP.UI.start(); PP.app.start(0, 1, 1); });
+    await advance(2.8); await ev(() => { PP.app.session.timeLeft = 0.01; }); await advance(0.1);
+    const vis = await ev(() => !document.getElementById('btn-next').hidden);
+    assert(vis, 'botão não apareceu');
+    await page.click('#btn-next'); await advance(0.1);
+    const id = await ev(() => PP.app.session.def.id);
+    assert(id === '1-2', 'abriu ' + id);
+  });
+  await start2();
+  await test('1-2 sopa de cebola: cortar cebola, cozinhar, entregar', async () => {
+    for (let i = 0; i < 3; i++) {
+      await place(0, 1.5, 3.5, -1, 0); await tap('Space');           // cebola (0,3)
+      await place(0, 7.5, 1.5, 0, -1); await tap('Space');           // tábua (7,0)
+      await hold('KeyE', 2.6); await tap('Space');
+      await place(0, 2.5, 1.5, 0, -1); await tap('Space');           // fogão (2,0)
+    }
+    let t = await tileItem(2, 0); assert(t.item.contents.join() === 'onion,onion,onion', t.item.contents.join());
+    await advance(12.2);
+    await place(0, 6.5, 4.5, 0, 1); await tap('Space');              // prato (6,5)
+    await place(0, 2.5, 1.5, 0, -1); await tap('Space');
+    const has = await ev(() => PP.app.session.orders.list.some((o) => o.recipe === 'onion_soup'));
+    if (!has) await ev(() => { const o = PP.app.session.orders; o.list.push({ id: 999, recipe: 'onion_soup', total: 90, left: 90, flash: 0, born: 0 }); });
+    await place(0, 10.5, 2.5, 1, 0); await tap('Space');
+    const s = await state(); assert(!s.held[0] && s.stats.delivered === 1, 'não entregou: ' + JSON.stringify(s.held[0]));
+  });
+  await test('1-2 sopa misturada (tomate + cebola) é recusada e vai para o lixo', async () => {
+    await ev(() => { const p = PP.app.session.players[0]; p.held = PP.items.plate(); p.held.food = { kind: 'soup', ingredients: ['tomato', 'onion', 'onion'], burnt: false }; PP.app.session.kitchen.tile(6, 5).clean--; });
+    await place(0, 10.5, 2.5, 1, 0); await tap('Space');
+    let s = await state(); assert(s.held[0] && s.held[0].food, 'mistura foi aceita');
+    await place(0, 2.5, 4.5, 0, 1); await tap('Space');
+    s = await state(); assert(s.held[0] && !s.held[0].food, 'lixo não limpou o prato');
+    await place(0, 6.5, 4.5, 0, 1); await tap('Space');
+  });
+  await test('1-2 panela queimada no fogão pega fogo depois de 4 s', async () => {
+    await ev(() => { const p = PP.app.session.kitchen.tile(3, 0).item; p.contents = ['tomato', 'tomato', 'tomato']; p.cook = 12 + 10.9; });
+    await advance(0.2);
+    let t = await tileItem(3, 0); assert(t.item.burnt && !t.fire, 'queimou sem fogo ainda');
+    await advance(3.5); t = await tileItem(3, 0); assert(!t.fire, 'pegou fogo cedo');
+    await advance(0.6); t = await tileItem(3, 0); assert(t.fire, 'não pegou fogo');
+  });
+  await test('1-2 fogo bloqueia a estação', async () => {
+    await place(0, 3.5, 1.5, 0, -1); await tap('Space');
+    const s = await state(); assert(!s.held[0], 'pegou panela em chamas');
+  });
+  await test('1-2 fogo se espalha para balcão vizinho', async () => {
+    await advance(7.1);
+    const n = await ev(() => [].concat(...PP.app.session.kitchen.tiles).filter((t) => t.fire).length);
+    assert(n === 2, 'focos: ' + n);
+  });
+  await test('1-2 extintor não vai no lixo nem na tábua', async () => {
+    await place(0, 6.5, 2.5, 0, 1); await tap('Space');
+    let s = await state(); assert(s.held[0] && s.held[0].kind === 'extinguisher', 'não pegou o extintor');
+    await place(0, 2.5, 4.5, 0, 1); await tap('Space');
+    s = await state(); assert(s.held[0] && s.held[0].kind === 'extinguisher', 'extintor foi pro lixo');
+    await place(0, 8.5, 1.5, 0, -1); await tap('Space');
+    s = await state(); assert(s.held[0] && s.held[0].kind === 'extinguisher', 'extintor foi pra tábua');
+  });
+  await test('1-2 extintor apaga todos os focos e o fogão não reacende', async () => {
+    const fires = await ev(() => [].concat(...PP.app.session.kitchen.tiles).filter((t) => t.fire).map((t) => [t.x, t.y]));
+    for (const [fx, fy] of fires) { await place(0, fx + 0.5, fy + 1.5, 0, -1); await hold('KeyE', 1.2); }
+    let n = await ev(() => [].concat(...PP.app.session.kitchen.tiles).filter((t) => t.fire).length);
+    assert(n === 0, 'ainda há fogo: ' + n);
+    await advance(10);
+    n = await ev(() => [].concat(...PP.app.session.kitchen.tiles).filter((t) => t.fire).length);
+    assert(n === 0, 'reacendeu');
+  });
+  await test('1-2 depois do incêndio: panela vai ao lixo e o fogão volta a cozinhar', async () => {
+    await place(0, 1.5, 1.5, 0, -1); await tap('Space'); // larga o extintor no balcão (1,0)
+    await place(0, 3.5, 1.5, 0, -1); await tap('Space');
+    let s = await state(); assert(s.held[0] && s.held[0].kind === 'pot' && s.held[0].burnt, 'pegar panela queimada');
+    await place(0, 2.5, 4.5, 0, 1); await tap('Space');
+    await place(0, 3.5, 1.5, 0, -1); await tap('Space');
+    await ev(() => { PP.app.session.kitchen.tile(3, 0).item.contents = ['tomato']; });
+    await advance(1);
+    const t = await tileItem(3, 0); assert(!t.item.burnt && t.item.cook > 0.9, JSON.stringify(t.item));
+    s = await state(); assert(s.pots === 3 && s.plates === 4, `panelas ${s.pots} pratos ${s.plates}`);
+    assert(s.stats.fires === 2, 'contagem de incêndios ' + s.stats.fires);
+  });
+  await test('1-2 fase completa (robô solo) com incêndio no meio: recupera e chega a 3 estrelas', async () => {
+    const r = await ev(() => playWithBots(1, 3, { level: 1, sabotageAt: 40 }));
+    const th = await ev(() => PP.data.levels[1].stars[1]);
+    assert(r.stats.fires === 1 && r.fireLeft === 0, 'fogo: ' + r.stats.fires + '/' + r.fireLeft);
+    assert(r.score >= th[2] && r.stats.failed === 0, JSON.stringify(r.stats) + ' score ' + r.score);
+    assert(r.plates === 4 && r.pots === 3, 'objetos');
+  });
+  await test('1-2 fase completa com 2 robôs', async () => {
+    const r = await ev(() => playWithBots(2, 3, { level: 1, roles: ['prep', 'serve'], sabotageAt: 60 }));
+    const th = await ev(() => PP.data.levels[1].stars[2]);
+    assert(r.score >= th[2] && r.fireLeft === 0, 'score ' + r.score);
   });
   await test('sem erros de JavaScript durante os testes', async () => { assert(!errors.length, errors.join(' | ')); });
 

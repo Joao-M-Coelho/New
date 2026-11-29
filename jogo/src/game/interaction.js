@@ -24,6 +24,7 @@
       const t = X.target(p, s.kitchen);
       const h = p.held;
       if (!t) { if (h) s.deny(p.x, p.y - 0.6, 'Coloque num balcão'); return; }
+      if (t.fire) return s.denyTile(t, 'Apague o fogo!');
       switch (t.type) {
         case 'crate':
           if (!h) { p.held = I().ingredient(t.ingredient); s.sfx('pick'); return; }
@@ -65,6 +66,7 @@
             if (!h.food) return s.denyTile(t, 'Prato vazio');
             h.food = null; s.stats.wasted++; s.sfx('trash'); return;
           }
+          if (h.kind === 'extinguisher') return s.denyTile(t, 'O extintor é útil!');
           return s.denyTile(t, 'Leve para a pia');
       }
     },
@@ -117,9 +119,30 @@
       I().pourPot(pot, plate); s.sfx('pour'); return true;
     },
 
+    // Extintor: jato à frente do cozinheiro, alcança até ~2 blocos.
+    spray(p, s, dt) {
+      const F = PP.data.fire, k = s.kitchen;
+      p.working = 'spray';
+      const hit = new Set();
+      const t0 = X.target(p, k); if (t0) hit.add(t0);
+      for (let d = 0.7; d <= F.reach; d += 0.35) { const t = k.tile(Math.floor(p.x + p.fx * d), Math.floor(p.y + p.fy * d)); if (t) hit.add(t); }
+      for (const t of hit) {
+        if (!t.fire) continue;
+        t.fire.hp -= dt / F.extinguishTime;
+        if (t.fire.hp <= 0) { t.fire = null; t.burnT = 0; if (t.item && t.item.kind === 'pot' && t.item.burnt) t.item.doused = true; s.sfx('putOut'); s.puff(t.x + 0.5, t.y + 0.3, '#e8f4ff', 10); s.float(t.x + 0.5, t.y - 0.2, 'Apagado!', '#9fe0ff', 0.9); }
+      }
+      p.sfxT -= dt;
+      if (p.sfxT <= 0) { p.sfxT = 0.12; s.sfx('spray'); }
+      for (let i = 0; i < 2; i++) {
+        const sp = 4 + Math.random() * 2, a = Math.atan2(p.fy, p.fx) + (Math.random() - 0.5) * 0.5;
+        s.particle({ x: p.x + p.fx * 0.4, y: p.y + p.fy * 0.4 - 0.2, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.4, max: 0.4, color: 'rgba(235,245,255,0.85)', size: 0.07, grow: 0.25, kind: 'smoke' });
+      }
+    },
+
     // Ação contínua (segurar o botão): cortar e lavar. Exige mãos livres.
     use(p, s, dt, busy) {
       p.working = null;
+      if (p.held && p.held.kind === 'extinguisher') return X.spray(p, s, dt);
       if (p.held) return;
       const t = X.target(p, s.kitchen);
       if (!t || busy.has(t)) return;

@@ -55,6 +55,11 @@
         const tgt = route.length ? route[0] : [st.stand.x, st.stand.y];
         const tx = tgt[0] + 0.5, ty = tgt[1] + 0.5, dx = tx - p.x, dy = ty - p.y, d = Math.hypot(dx, dy);
         if (!route.length && d < 0.16) return true;
+        // Desvia se ficar parado (outro cozinheiro no caminho).
+        st.prog = st.prog || { x: p.x, y: p.y, n: 0, side: 0 };
+        if (Math.hypot(p.x - st.prog.x, p.y - st.prog.y) < 0.02) st.prog.n++; else { st.prog.n = 0; st.prog.x = p.x; st.prog.y = p.y; }
+        if (st.prog.n > 20 && !st.prog.side) st.prog.side = 25;
+        if (st.prog.side > 0) { st.prog.side--; this.out.mx = -dy / d - dx / d * 0.5; this.out.my = dx / d - dy / d * 0.5; if (!st.prog.side) st.prog.n = 0; return false; }
         if (d > 0.02) { this.out.mx = dx / d; this.out.my = dy / d; }
         if (this.opts.dash && route.length > 3 && d > 0.6) this.out.dash = true;
         return false;
@@ -70,20 +75,36 @@
       const stoves = k.of('stove'), rack = k.of('rack')[0], ret = k.of('return')[0], sink = k.of('sink')[0];
       const pass = k.of('pass')[0], trash = k.of('trash')[0];
       const boards = k.of('board'), crates = k.of('crate');
+      const all = [].concat(...k.tiles);
       const near = (list) => { const d = this.dist(); let b = null, bd = Infinity; for (const t of list) { const f = this.standFor(t); if (f && d[f.y][f.x] < bd) { bd = d[f.y][f.x]; b = t; } } return b; };
       const can = (r) => this.role === 'all' || this.role === r;
-      const free = (t) => !t.claim || t.claim === this;
+      const free = (t) => (!t.claim || t.claim === this) && !t.fire;
+      const fires = all.filter((t) => t.fire);
+      const ingOf = (rid) => Object.keys(PP.data.recipes[rid].ingredients)[0];
       if (p.held) {
-        if (p.held.kind === 'plate' && p.held.food && PP.recipes.match(p.held.food)) return this.act(pass);
-        if (p.held.kind === 'plate' && p.held.food) return this.act(trash);
+        if (p.held.kind === 'extinguisher') {
+          if (fires.length) { const f = near(fires); return [this.go(f), { face: f, n: 0 }, { useUntil: () => !f.fire }]; }
+          return this.act(near(all.filter((t) => t.type === 'counter' && !t.item && !t.fire)));
+        }
+        if (p.held.kind === 'plate' && p.held.food) {
+          const rid = PP.recipes.match(p.held.food);
+          if (!rid) return this.act(trash);
+          if (s.orders.list.some((o) => o.recipe === rid)) return this.act(pass);
+          return [{ wait: 20 }];
+        }
         if (p.held.kind === 'plate') return this.act(rack);
         if (p.held.kind === 'dirtyStack') return this.act(sink);
         return this.act(trash);
       }
+      // Incêndio tem prioridade máxima.
+      if (fires.length && (can('serve') || this.role === 'all')) {
+        const ext = all.find((t) => t.item && t.item.kind === 'extinguisher' && !t.fire);
+        if (ext && !s.players.some((q) => q !== p && q.held && q.held.kind === 'extinguisher')) return this.act(ext);
+      }
       const ready = stoves.find((t) => t.item && I.potServable(t.item) && free(t));
       if (can('serve') && ready && rack.clean > 0) {
         ready.claim = this;
-        return [...this.act(rack), ...this.act(ready), { wait: 0, then: () => { ready.claim = null; } }, ...this.act(pass)];
+        return [...this.act(rack), ...this.act(ready), { wait: 0, then: () => { ready.claim = null; } }];
       }
       const burnt = stoves.find((t) => t.item && t.item.burnt && free(t));
       if (can('serve') && burnt) return [...this.act(burnt), ...this.act(trash), ...this.act(burnt)];
@@ -93,13 +114,24 @@
         const plan = ret.dirty > 0 ? [...this.act(ret), ...this.act(sink)] : [this.go(sink), { face: sink, n: 0 }];
         return plan.concat([{ useUntil: () => sink.dirty === 0, then: () => { sink.claim = null; } }]);
       }
-      const inProgress = stoves.filter((t) => t.item && t.item.contents.length > 0 && !I.potServable(t.item)).length;
-      const fill = stoves.find((t) => t.item && !t.item.burnt && !I.potServable(t.item) && t.item.contents.length + (t.pending || 0) < 3);
+      // Quais receitas faltam começar (pedidos menos panelas já dedicadas a elas).
+      const need = s.orders.list.map((o) => o.recipe);
+      for (const t of stoves) {
+        const ing = t.item && !t.item.burnt && (t.item.contents[0] || t.assign);
+        if (!ing) continue;
+        const i = need.findIndex((r) => ingOf(r) === ing);
+        if (i >= 0) need.splice(i, 1);
+      }
+      const usable = stoves.filter((t) => free(t) && t.item && t.item.kind === 'pot' && !t.item.burnt && !I.potServable(t.item));
+      let fill = usable.find((t) => (t.item.contents.length || t.assign) && t.item.contents.length + (t.pending || 0) < 3);
+      if (!fill && need.length) { fill = usable.find((t) => !t.item.contents.length && !t.assign && !(t.pending)); if (fill) fill.assign = ingOf(need[0]); }
       const board = boards.find((b) => !b.item && free(b));
-      if (can('prep') && fill && board && (fill.item.contents.length + (fill.pending || 0) > 0 || inProgress < Math.max(1, s.orders.list.length))) {
+      if (can('prep') && fill && board) {
+        const ing = fill.item.contents[0] || fill.assign;
         board.claim = this; fill.pending = (fill.pending || 0) + 1;
-        return [...this.act(near(crates)), ...this.act(board), { useUntil: () => board.item && board.item.state === 'chopped' },
-          { pick: true, then: () => { board.claim = null; } }, ...this.act(fill), { wait: 0, then: () => { fill.pending--; } }];
+        return [...this.act(near(crates.filter((c) => c.ingredient === ing && !c.fire))), ...this.act(board), { useUntil: () => board.item && board.item.state === 'chopped' },
+          { pick: true, then: () => { board.claim = null; } }, ...this.act(fill),
+          { wait: 0, then: () => { fill.pending--; if (fill.item && fill.item.contents.length >= 3) fill.assign = null; } }];
       }
       return [{ wait: 10 }];
     }
@@ -112,14 +144,23 @@
   window.TestBot = Bot;
   window.playWithBots = function (players, seed, opts = {}) {
     const app = PP.app;
-    app.start(0, players, seed);
+    app.start(opts.level || 0, players, seed);
     const s = app.session;
     const roles = opts.roles || [];
     const log = [];
     const bots = s.players.map((_, i) => new Bot(s, i, { dash: !!opts.dash, role: roles[i], log }));
     s.input = { forPlayer: (i) => bots[i].out };
     let guard = 0;
-    while (s.state !== 'ended' && guard++ < 60 * 400) { bots.forEach((b) => b.tick()); s.update(1 / 60); }
-    return { score: s.score, stats: s.stats, plates: s.countPlates(), pots: s.countPots(), state: s.state, log: log.slice(0, 6) };
+    while (s.state !== 'ended' && guard++ < 60 * 400) {
+      if (opts.sabotageAt && Math.abs(s.elapsed - opts.sabotageAt) < 1 / 120) {
+        // Simula um descuido: uma panela queima no fogão e pega fogo.
+        const t = s.kitchen.of('stove').find((x) => x.item && x.item.kind === 'pot');
+        t.item.contents = ['onion', 'onion', 'onion']; t.item.burnt = true; PP.stations.ignite(s, t); t.claim = { sabotage: true };
+        setTimeout(() => {}, 0); s.__sab = t;
+      }
+      if (s.__sab && !s.__sab.fire) { s.__sab.claim = null; s.__sab = null; }
+      bots.forEach((b) => b.tick()); s.update(1 / 60);
+    }
+    return { score: s.score, stats: s.stats, plates: s.countPlates(), pots: s.countPots(), state: s.state, log: log.slice(0, 6), fireLeft: [].concat(...s.kitchen.tiles).filter((t) => t.fire).length };
   };
 })();

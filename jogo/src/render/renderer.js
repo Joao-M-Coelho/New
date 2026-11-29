@@ -164,6 +164,7 @@
           break;
       }
       if (t.item) this.item(t.item, cx, cy - T * 0.04, T, s, overlays, true);
+      if (t.fire) overlays.push(() => this.flames(cx, y + T * 0.75, T, s, t));
       if (hl) {
         const pulse = 0.6 + Math.sin(s.elapsed * 8) * 0.25;
         hl.forEach((col, i) => {
@@ -175,6 +176,33 @@
       }
     }
 
+    flames(cx, base, T, s, t) {
+      const ctx = this.ctx, k = Math.max(0.35, t.fire.hp);
+      ctx.fillStyle = `rgba(255,90,30,${0.18 + Math.sin(s.elapsed * 9 + t.x) * 0.06})`;
+      ctx.fillRect(cx - T / 2, base - T * 0.75, T, T);
+      const tongues = [[-0.24, 0.55, 0], [0, 0.85, 1.7], [0.24, 0.6, 3.1], [-0.1, 0.4, 4.4], [0.12, 0.45, 5.2]];
+      for (const [dx, h, ph] of tongues) {
+        const fl = 0.8 + Math.sin(s.elapsed * 13 + ph + t.y) * 0.2;
+        const hh = T * h * fl * k, w = T * 0.2 * k, x = cx + dx * T;
+        for (const [col, sc] of [['#ff5a1f', 1], ['#ffb02e', 0.65], ['#fff1a8', 0.32]]) {
+          ctx.fillStyle = col; ctx.beginPath();
+          ctx.moveTo(x - w * sc, base);
+          ctx.quadraticCurveTo(x - w * sc, base - hh * sc * 0.6, x + Math.sin(s.elapsed * 7 + ph) * w * 0.4, base - hh * sc);
+          ctx.quadraticCurveTo(x + w * sc, base - hh * sc * 0.6, x + w * sc, base);
+          ctx.closePath(); ctx.fill();
+        }
+      }
+      if (t.fire.hp < 1) this.bar(cx, base - T * 1.05, t.fire.hp, '#ff6a2b');
+    }
+    extinguisher(cx, cy, T) {
+      const ctx = this.ctx;
+      ctx.fillStyle = '#9d1f17'; rr(ctx, cx - T * 0.11, cy - T * 0.2, T * 0.24, T * 0.44, T * 0.1); ctx.fill();
+      ctx.fillStyle = '#e0352a'; rr(ctx, cx - T * 0.13, cy - T * 0.22, T * 0.24, T * 0.44, T * 0.1); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.fillRect(cx - T * 0.13, cy - T * 0.02, T * 0.24, T * 0.07);
+      ctx.fillStyle = '#2b2b2b'; ctx.fillRect(cx - T * 0.05, cy - T * 0.3, T * 0.08, T * 0.09);
+      ctx.strokeStyle = '#2b2b2b'; ctx.lineWidth = Math.max(2, T * 0.04); ctx.beginPath();
+      ctx.moveTo(cx, cy - T * 0.27); ctx.quadraticCurveTo(cx + T * 0.2, cy - T * 0.3, cx + T * 0.17, cy - T * 0.1); ctx.stroke();
+    }
     knife(x, y, T) {
       const ctx = this.ctx;
       ctx.save(); ctx.translate(x, y); ctx.rotate(-0.6);
@@ -219,6 +247,7 @@
       } else if (it.kind === 'pot') this.pot(it, cx, cy, T, s, overlays);
       else if (it.kind === 'plate') this.plate(it, cx, cy, T, false);
       else if (it.kind === 'dirtyStack') this.plateStack(cx, cy, T, it.n, true);
+      else if (it.kind === 'extinguisher') this.extinguisher(cx, cy, T);
     }
     ingredient(it, cx, cy, T) {
       const ctx = this.ctx, def = PP.data.ingredients[it.type], r = T * 0.2;
@@ -403,6 +432,13 @@
         const cx0 = pad + panelW + 10;
         ctx.fillStyle = C.amber; rr(ctx, cx0, H - 50, 104, 40, 12); ctx.fill();
         ctx.fillStyle = '#2a1a00'; ctx.font = `800 20px ${FD}`; ctx.textAlign = 'center'; ctx.fillText('Combo x' + s.orders.combo, cx0 + 52, H - 23);
+      }
+      if (s.burning && s.state === 'playing') {
+        ctx.globalAlpha = 0.75 + Math.sin(s.elapsed * 10) * 0.25;
+        ctx.fillStyle = '#d9431f'; rr(ctx, W / 2 - 92, H - 50, 184, 40, 12); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.font = `800 20px ${FD}`; ctx.textAlign = 'center';
+        ctx.fillText(s.burning > 1 ? `Fogo! (${s.burning} focos)` : 'Fogo!', W / 2, H - 23);
+        ctx.globalAlpha = 1;
       }
       // Faixas de aviso
       s.banners.forEach((b, i) => {
