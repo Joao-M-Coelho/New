@@ -1,5 +1,7 @@
 # Minhas skills
 
+> O jogo **Panela de Pressão** está em [`jogo/`](jogo/README.md).
+
 Skills do Claude Code guardadas em `.claude/skills/`. Elas carregam sozinhas
 em qualquer sessão do Claude Code aberta com este repositório.
 

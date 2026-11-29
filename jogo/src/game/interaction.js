@@ -1,0 +1,143 @@
+// InteractionSystem: botão "pegar/soltar" e botão "usar" são contextuais
+// ao bloco em frente ao cozinheiro.
+(function () {
+  const PP = (window.PP = window.PP || {});
+  const I = () => PP.items;
+
+  const X = (PP.interaction = {
+    // Bloco em frente: eixo dominante da direção; se for chão, tenta o outro eixo.
+    target(p, k) {
+      const tx = Math.floor(p.x), ty = Math.floor(p.y);
+      const ax = Math.abs(p.fx), ay = Math.abs(p.fy);
+      const primary = ax >= ay ? [Math.sign(p.fx), 0] : [0, Math.sign(p.fy)];
+      const secondary = ax >= ay ? [0, Math.sign(p.fy)] : [Math.sign(p.fx), 0];
+      const t1 = k.tile(tx + primary[0], ty + primary[1]);
+      if (t1 && t1.type !== 'floor') return t1;
+      if (Math.min(ax, ay) > 0.3) {
+        const t2 = k.tile(tx + secondary[0], ty + secondary[1]);
+        if (t2 && t2.type !== 'floor') return t2;
+      }
+      return null;
+    },
+
+    pick(p, s) {
+      const t = X.target(p, s.kitchen);
+      const h = p.held;
+      if (!t) { if (h) s.deny(p.x, p.y - 0.6, 'Coloque num balcão'); return; }
+      switch (t.type) {
+        case 'crate':
+          if (!h) { p.held = I().ingredient(t.ingredient); s.sfx('pick'); return; }
+          return s.denyTile(t, 'Mãos ocupadas');
+        case 'counter': case 'board': case 'stove':
+          return X.storage(p, t, s);
+        case 'pass':
+          if (!h) return;
+          if (h.kind !== 'plate') return s.denyTile(t, 'Sirva num prato');
+          if (!h.food) return s.denyTile(t, 'Prato vazio');
+          {
+            const res = s.orders.deliver(h.food, t);
+            if (res.ok) { p.held = null; s.queueReturn(); }
+            else s.denyTile(t, res.reason);
+          }
+          return;
+        case 'return':
+          if (!h && t.dirty > 0) { p.held = I().dirtyStack(t.dirty); t.dirty = 0; s.sfx('pick'); return; }
+          if (h && h.kind === 'dirtyStack') { t.dirty += h.n; p.held = null; s.sfx('drop'); return; }
+          if (h) s.denyTile(t, 'Só pratos sujos');
+          return;
+        case 'sink':
+          if (h && h.kind === 'dirtyStack') { t.dirty += h.n; p.held = null; s.sfx('drop'); return; }
+          if (h) s.denyTile(t, 'Só pratos sujos');
+          return;
+        case 'rack':
+          if (!h && t.clean > 0) { t.clean--; p.held = I().plate(); s.sfx('pick'); return; }
+          if (h && h.kind === 'plate' && !h.food) { t.clean++; p.held = null; s.sfx('drop'); return; }
+          if (h) s.denyTile(t, 'Só pratos limpos');
+          return;
+        case 'trash':
+          if (!h) return;
+          if (h.kind === 'ingredient') { p.held = null; s.stats.wasted++; s.sfx('trash'); s.puff(t.x + 0.5, t.y + 0.3, '#8a8f96', 6); return; }
+          if (h.kind === 'pot') {
+            if (!h.contents.length && !h.burnt) return s.denyTile(t, 'Panela vazia');
+            I().resetPot(h); s.stats.wasted++; s.sfx('trash'); s.puff(t.x + 0.5, t.y + 0.3, '#5b5249', 8); return;
+          }
+          if (h.kind === 'plate') {
+            if (!h.food) return s.denyTile(t, 'Prato vazio');
+            h.food = null; s.stats.wasted++; s.sfx('trash'); return;
+          }
+          return s.denyTile(t, 'Leve para a pia');
+      }
+    },
+
+    storage(p, t, s) {
+      const h = p.held, it = t.item;
+      if (!h) {
+        if (!it) return;
+        p.held = it; t.item = null; s.sfx('pick'); return;
+      }
+      if (!it) {
+        if (t.type === 'board' && h.kind !== 'ingredient') return s.denyTile(t, 'Só ingredientes');
+        if (t.type === 'stove' && h.kind !== 'pot') return s.denyTile(t, 'Só panelas');
+        t.item = h; p.held = null; s.sfx('drop'); return;
+      }
+      if (X.combine(p, t, s)) return;
+      s.denyTile(t, 'Espaço ocupado');
+    },
+
+    // Combinações entre o que está na mão e o que está no balcão.
+    combine(p, t, s) {
+      const h = p.held, it = t.item, items = I();
+      if (it.kind === 'pot' && h.kind === 'ingredient') {
+        if (items.potCanAccept(it, h)) { it.contents.push(h.type); p.held = null; s.sfx('plop'); s.puff(t.x + 0.5, t.y + 0.2, '#ffffff', 4); }
+        else s.denyTile(t, X.potReason(it, h));
+        return true;
+      }
+      if (h.kind === 'pot' && it.kind === 'ingredient') {
+        if (items.potCanAccept(h, it)) { h.contents.push(it.type); t.item = null; s.sfx('plop'); }
+        else s.denyTile(t, X.potReason(h, it));
+        return true;
+      }
+      if (h.kind === 'plate' && it.kind === 'pot') return X.pour(it, h, s, t);
+      if (h.kind === 'pot' && it.kind === 'plate') return X.pour(h, it, s, t);
+      if (h.kind === 'dirtyStack' && it.kind === 'dirtyStack') { it.n += h.n; p.held = null; s.sfx('drop'); return true; }
+      return false;
+    },
+    potReason(pot, ing) {
+      if (pot.burnt) return 'Panela queimada';
+      if (ing.state !== 'chopped') return 'Corte primeiro';
+      if (pot.contents.length >= PP.data.cooking.pot.capacity) return 'Panela cheia';
+      return 'Não vai na panela';
+    },
+    pour(pot, plate, s, t) {
+      if (plate.food) { s.denyTile(t, 'Prato já servido'); return true; }
+      if (!pot.contents.length) { s.denyTile(t, 'Panela vazia'); return true; }
+      if (pot.burnt) { s.denyTile(t, 'Queimou! Jogue no lixo'); return true; }
+      if (I().potState(pot) === 'waiting') { s.denyTile(t, 'Faltam ingredientes'); return true; }
+      if (!I().potServable(pot)) { s.denyTile(t, 'Ainda cozinhando'); return true; }
+      I().pourPot(pot, plate); s.sfx('pour'); return true;
+    },
+
+    // Ação contínua (segurar o botão): cortar e lavar. Exige mãos livres.
+    use(p, s, dt, busy) {
+      p.working = null;
+      if (p.held) return;
+      const t = X.target(p, s.kitchen);
+      if (!t || busy.has(t)) return;
+      if (t.type === 'board' && t.item && t.item.kind === 'ingredient' && t.item.state === 'whole') {
+        const def = PP.data.ingredients[t.item.type];
+        if (def.prep !== 'chop') return;
+        busy.add(t); p.working = 'chop';
+        t.item.chop += dt / def.chopTime;
+        p.sfxT -= dt;
+        if (p.sfxT <= 0) { p.sfxT = 0.2; s.sfx('chop'); s.bits(t.x + 0.5, t.y + 0.3, def.color); }
+        if (t.item.chop >= 1) { t.item.chop = 1; t.item.state = 'chopped'; s.sfx('chopDone'); s.stats.chopped++; }
+      } else if (t.type === 'sink' && t.dirty > 0 && t.rack) {
+        busy.add(t); p.working = 'wash';
+        t.wash += dt / PP.data.cooking.washTime;
+        p.sfxT -= dt;
+        if (p.sfxT <= 0) { p.sfxT = 0.25; s.sfx('wash'); s.bits(t.x + 0.5, t.y + 0.3, '#9fd6f2'); }
+        if (t.wash >= 1) { t.wash = 0; t.dirty--; t.rack.clean++; s.sfx('washDone'); }
+      }
+    },
+  });
+})();

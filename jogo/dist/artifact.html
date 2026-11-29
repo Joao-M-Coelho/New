@@ -1,0 +1,1643 @@
+<title>Panela de Pressão</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@600;700;800&display=swap">
+<style>
+  /* Visual único (cozinha à noite, azulejos e madeira): tema escuro fixo por escolha. */
+  :root {
+    color-scheme: dark;
+    --bg: #1e2a36; --panel: #fff8ec; --ink: #2a211c; --muted: #6d5f52;
+    --tomato: #e24b3b; --tomato-dark: #b8382c; --gold: #ffd24a; --mint: #3dbf8f; --line: #eadcc6;
+    --display: "Baloo 2", "Trebuchet MS", system-ui, sans-serif;
+    --body: Nunito, "Segoe UI", system-ui, sans-serif;
+  }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--bg); color: var(--ink); font-family: var(--body); overflow: hidden; }
+  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  .screen {
+    position: fixed; inset: 0; display: grid; place-items: center; overflow-y: auto;
+    padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+    background: rgba(18, 26, 34, 0.62); backdrop-filter: blur(3px);
+  }
+  .card {
+    background: var(--panel); border-radius: 22px; padding: 28px clamp(18px, 4vw, 34px);
+    width: min(720px, 100%); box-shadow: 0 6px 0 #c9b391, 0 24px 60px rgba(0,0,0,.45);
+    display: grid; gap: 18px;
+  }
+  .card.small { width: min(420px, 100%); text-align: center; }
+  h1, h2, h3, h4 { font-family: var(--display); margin: 0; line-height: 1.05; text-wrap: balance; }
+  h1 { font-size: clamp(40px, 8vw, 64px); color: var(--tomato); letter-spacing: -0.5px; }
+  h1 span { display: block; font-size: 0.38em; color: var(--ink); letter-spacing: 0.08em; text-transform: uppercase; font-weight: 600; }
+  h2 { font-size: 32px; }
+  h4 { font-size: 15px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 6px; }
+  p { margin: 0; line-height: 1.5; max-width: 65ch; }
+  .level { border: 2px solid var(--line); border-radius: 16px; padding: 14px 16px; display: grid; gap: 6px; }
+  .level .tag { font: 800 13px var(--display); color: #fff; background: var(--tomato); border-radius: 8px; padding: 2px 8px; justify-self: start; letter-spacing: .05em; }
+  .level h3 { font-size: 24px; }
+  .meta { font-size: 14px; color: var(--muted); font-weight: 700; font-variant-numeric: tabular-nums; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .seg { display: flex; gap: 6px; }
+  .seg button { min-width: 48px; }
+  button {
+    font: 800 18px var(--display); border: 0; border-radius: 14px; padding: 10px 18px; cursor: pointer;
+    background: #efe2cb; color: var(--ink); box-shadow: 0 4px 0 #cdb894; transition: transform .06s;
+  }
+  button:active { transform: translateY(3px); box-shadow: 0 1px 0 #cdb894; }
+  button[aria-pressed="true"] { background: var(--ink); color: #fff; box-shadow: 0 4px 0 #000; }
+  button.primary { background: var(--tomato); color: #fff; box-shadow: 0 4px 0 var(--tomato-dark); font-size: 22px; padding: 12px 28px; }
+  button:disabled { opacity: .5; cursor: default; }
+  button:focus-visible { outline: 3px solid #3b7fc4; outline-offset: 3px; }
+  .controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; }
+  .controls table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  .controls td { padding: 3px 0; vertical-align: top; }
+  .controls td:last-child { text-align: right; }
+  kbd { font: 800 12px var(--body); background: #fff; border: 1.5px solid #d8c7a8; border-bottom-width: 3px; border-radius: 6px; padding: 1px 6px; white-space: nowrap; }
+  .note { font-size: 13px; color: var(--muted); margin-top: 6px; }
+  .warn { background: #fde2dc; color: #8b2216; border-radius: 10px; padding: 8px 12px; font-weight: 700; font-size: 14px; }
+  .stars { display: flex; justify-content: center; gap: 10px; }
+  .star { width: 76px; display: grid; justify-items: center; gap: 2px; }
+  .star svg { width: 64px; height: 64px; fill: #e3d6bf; transition: transform .3s cubic-bezier(.3,1.8,.5,1), fill .2s; }
+  .star.on svg { fill: var(--gold); stroke: #c99a00; stroke-width: 1; transform: scale(1.12); }
+  .star small { font: 800 13px var(--display); color: var(--muted); }
+  .big { font: 800 56px var(--display); color: var(--ink); font-variant-numeric: tabular-nums; }
+  .stats { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; text-align: left; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .stats dd { margin: 0; text-align: right; }
+  .record { font: 800 16px var(--display); color: var(--muted); }
+  .record.new { color: var(--tomato); }
+  .stack { display: grid; gap: 10px; }
+  @media (prefers-reduced-motion: reduce) { .star svg, button { transition: none; } }
+</style>
+<canvas id="game" aria-label="Cozinha do jogo"></canvas>
+
+<div id="menu" class="screen">
+  <div class="card">
+    <h1><span>Cozinha cooperativa</span>Panela de Pressão</h1>
+    <div class="level">
+      <span class="tag">FASE 1-1</span>
+      <h3>Cantina da Esquina</h3>
+      <p>Corte 3 tomates, cozinhe na panela, sirva num prato e entregue na janela. Os pratos voltam sujos: lave na pia. Atenda os pedidos na ordem para fazer combo.</p>
+      <div class="meta" id="level-goals"></div>
+      <div class="meta" id="level-record"></div>
+    </div>
+    <div class="row">
+      <h4 style="margin:0">Jogadores</h4>
+      <div class="seg" role="group" aria-label="Número de jogadores">
+        <button data-players="1" id="pl-1">1</button><button data-players="2" id="pl-2">2</button><button data-players="3" id="pl-3">3</button><button data-players="4" id="pl-4">4</button>
+      </div>
+    </div>
+    <div id="pad-warning" class="warn" hidden></div>
+    <div id="controls" class="controls"></div>
+    <div class="row">
+      <button class="primary" id="btn-start">Começar turno</button>
+      <button id="btn-sound">Som: ligado</button>
+    </div>
+  </div>
+</div>
+
+<div id="pause" class="screen" hidden>
+  <div class="card small">
+    <h2>Pausa</h2>
+    <div class="stack">
+      <button class="primary" id="btn-resume">Continuar</button>
+      <button id="btn-restart">Reiniciar fase</button>
+      <button id="btn-quit">Voltar ao menu</button>
+    </div>
+  </div>
+</div>
+
+<div id="results" class="screen" hidden>
+  <div class="card small">
+    <h4 id="res-level"></h4>
+    <h2 id="res-title">Turno concluído!</h2>
+    <div class="stars" id="res-stars">
+      <div class="star"><svg viewBox="0 0 24 24"><path d="M12 2l3 6.5 7 .8-5.2 4.8 1.4 7L12 17.6 5.8 21.1l1.4-7L2 9.3l7-.8z"/></svg><small></small></div>
+      <div class="star"><svg viewBox="0 0 24 24"><path d="M12 2l3 6.5 7 .8-5.2 4.8 1.4 7L12 17.6 5.8 21.1l1.4-7L2 9.3l7-.8z"/></svg><small></small></div>
+      <div class="star"><svg viewBox="0 0 24 24"><path d="M12 2l3 6.5 7 .8-5.2 4.8 1.4 7L12 17.6 5.8 21.1l1.4-7L2 9.3l7-.8z"/></svg><small></small></div>
+    </div>
+    <div class="big" id="res-score">0</div>
+    <div class="record" id="res-record"></div>
+    <dl class="stats">
+      <dt>Pedidos entregues</dt><dd id="res-delivered">0</dd>
+      <dt>Pedidos perdidos</dt><dd id="res-failed">0</dd>
+      <dt>Gorjetas</dt><dd id="res-tips">0</dd>
+      <dt>Maior combo</dt><dd id="res-combo">x0</dd>
+      <dt>Panelas queimadas</dt><dd id="res-burnt">0</dd>
+    </dl>
+    <div class="stack">
+      <button class="primary" id="btn-again">Jogar de novo (R)</button>
+      <button id="btn-menu">Menu</button>
+    </div>
+  </div>
+</div>
+
+<!-- scripts -->
+<script>/* src/core/util.js */
+// Utilitários compartilhados por todos os sistemas.
+(function () {
+  const PP = (window.PP = window.PP || {});
+  PP.util = {
+    clamp: (v, a, b) => (v < a ? a : v > b ? b : v),
+    lerp: (a, b, t) => a + (b - a) * t,
+    // Gerador aleatório com semente (partidas reproduzíveis nos testes).
+    rng(seed) {
+      let s = seed >>> 0;
+      return function () {
+        s = (s + 0x6d2b79f5) >>> 0;
+        let t = s;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    },
+  };
+})();
+</script>
+<script>/* src/data/ingredients.js */
+// Dados dos ingredientes. Novos ingredientes entram aqui, sem mexer na lógica.
+(function () {
+  const PP = (window.PP = window.PP || {});
+  PP.data = PP.data || {};
+  PP.data.ingredients = {
+    // prep: preparo exigido antes de cozinhar; cook: equipamento compatível.
+    tomato: { name: 'Tomate', color: '#e5483f', dark: '#a52a22', leaf: '#3f9b4a', chopTime: 2.0, prep: 'chop', cook: 'pot' },
+    onion: { name: 'Cebola', color: '#f0dfb4', dark: '#b8975a', leaf: '#7aa84a', chopTime: 2.4, prep: 'chop', cook: 'pot' },
+    mushroom: { name: 'Cogumelo', color: '#c79f78', dark: '#7a5638', leaf: '#efe6da', chopTime: 1.6, prep: 'chop', cook: 'pot' },
+  };
+})();
+</script>
+<script>/* src/data/recipes.js */
+// Receitas e regras de cozimento.
+(function () {
+  const PP = (window.PP = window.PP || {});
+  PP.data = PP.data || {};
+  PP.data.recipes = {
+    tomato_soup: { name: 'Sopa de Tomate', kind: 'soup', ingredients: { tomato: 3 }, points: 20, color: '#d8432f' },
+    onion_soup: { name: 'Sopa de Cebola', kind: 'soup', ingredients: { onion: 3 }, points: 20, color: '#e2c27a' },
+    mushroom_soup: { name: 'Creme de Cogumelo', kind: 'soup', ingredients: { mushroom: 3 }, points: 20, color: '#a9805c' },
+  };
+  PP.data.cooking = {
+    // Panela: segundos por ingrediente; depois de pronta, tempo até o alerta e até queimar.
+    pot: { perIngredient: 4, capacity: 3, warnAfter: 5, burnAfter: 11 },
+    washTime: 1.8,
+  };
+  PP.data.scoring = { expirePenalty: 10, maxTip: 8, maxCombo: 4 };
+  PP.data.player = {
+    radius: 0.3, speed: 4.6, accel: 30, decel: 40,
+    dashSpeed: 11, dashTime: 0.14, dashCooldown: 0.5, bump: 2.2,
+  };
+
+  // Reconhece qual receita está num prato (ou null se for inválida).
+  PP.recipes = {
+    match(food) {
+      if (!food || food.burnt) return null;
+      const counts = {};
+      for (const i of food.ingredients) counts[i] = (counts[i] || 0) + 1;
+      for (const [id, r] of Object.entries(PP.data.recipes)) {
+        if (r.kind !== food.kind) continue;
+        const need = r.ingredients;
+        const keys = new Set([...Object.keys(need), ...Object.keys(counts)]);
+        let ok = true;
+        for (const k of keys) if ((need[k] || 0) !== (counts[k] || 0)) { ok = false; break; }
+        if (ok) return id;
+      }
+      return null;
+    },
+    list(id) {
+      const r = PP.data.recipes[id];
+      const out = [];
+      for (const [k, n] of Object.entries(r.ingredients)) for (let i = 0; i < n; i++) out.push(k);
+      return out;
+    },
+  };
+})();
+</script>
+<script>/* src/data/characters.js */
+// Cozinheiros originais (cosméticos).
+(function () {
+  const PP = (window.PP = window.PP || {});
+  PP.data = PP.data || {};
+  PP.data.characters = [
+    { name: 'Bia', body: '#e4573d', apron: '#fde7d9', skin: '#f1c7a1', hair: '#5a2d1c' },
+    { name: 'Tito', body: '#3b7fc4', apron: '#dcebf8', skin: '#8d5b3a', hair: '#1f1612' },
+    { name: 'Nina', body: '#2f9e6e', apron: '#d7f1e4', skin: '#c98e62', hair: '#2b1a10' },
+    { name: 'Zeca', body: '#e2a32b', apron: '#fff1cf', skin: '#f3d2b6', hair: '#a0522d' },
+  ];
+})();
+</script>
+<script>/* src/data/levels.js */
+// Fases. Cada fase é só dados: mapa, receitas, tempo, pedidos e metas.
+// Legenda do mapa:
+//   .  chão          #  balcão          T  caixa de tomates   O cebolas   M cogumelos
+//   C  tábua de corte  S  fogão com panela  P  janela de entrega
+//   R  retorno de pratos sujos  W  pia  D  escorredor (pratos limpos)  X  lixeira
+(function () {
+  const PP = (window.PP = window.PP || {});
+  PP.data = PP.data || {};
+  PP.data.levels = [
+    {
+      id: '1-1',
+      world: 1,
+      name: 'Cantina da Esquina',
+      intro: 'Primeiro turno! Corte 3 tomates, cozinhe na panela, sirva num prato e entregue na janela. Os pratos voltam sujos: lave na pia.',
+      map: [
+        '#T#CC##SS##',
+        '#.........#',
+        'T.........P',
+        '#..#####..#',
+        '#.........R',
+        '#.........#',
+        '##X#WD#####',
+      ],
+      duration: 180,
+      recipes: ['tomato_soup'],
+      plates: 3,
+      plateReturnDelay: 6,
+      orders: { initial: 2, max: 4, interval: { 1: 22, 2: 18, 3: 16, 4: 14 }, expire: 90, emptyDelay: 2 },
+      // Calibrado com o robô de teste: solo perfeito ≈ 278, dupla perfeita ≈ 381.
+      stars: { 1: [60, 140, 210], 2: [80, 180, 280], 3: [90, 200, 310], 4: [100, 220, 340] },
+      spawns: [[2.5, 1.5], [8.5, 1.5], [2.5, 4.5], [8.5, 4.5]],
+    },
+  ];
+})();
+</script>
+<script>/* src/core/input.js */
+// InputManager: teclado (dois jogadores no mesmo teclado) + até 4 gamepads.
+// Usa KeyboardEvent.code (posição física), então funciona em ABNT2 e US.
+(function () {
+  const PP = (window.PP = window.PP || {});
+
+  const KB1 = { up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'], pick: ['Space'], use: ['KeyE', 'KeyF'], dash: ['ShiftLeft'] };
+  const KB2 = { up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'], pick: ['KeyK', 'Enter', 'Numpad0'], use: ['KeyL', 'Numpad1'], dash: ['KeyJ', 'ShiftRight'] };
+  const merge = (a, b) => Object.fromEntries(Object.keys(a).map((k) => [k, [...a[k], ...b[k]]]));
+  const SOLO = merge(KB1, KB2);
+  const GAME_KEYS = new Set([...Object.values(SOLO).flat(), 'Escape', 'KeyP']);
+
+  class Input {
+    constructor() {
+      this.down = new Set();
+      this.just = new Set();
+      this.capture = false; // só bloqueia teclas do navegador durante a partida
+      this.pads = [];
+      this.padPrev = [];
+      window.addEventListener('keydown', (e) => {
+        if (this.capture && GAME_KEYS.has(e.code)) e.preventDefault();
+        if (!e.repeat && !this.down.has(e.code)) this.just.add(e.code);
+        this.down.add(e.code);
+      });
+      window.addEventListener('keyup', (e) => this.down.delete(e.code));
+      window.addEventListener('blur', () => this.down.clear());
+    }
+    static bindings(index, count) {
+      if (count === 1) return SOLO;
+      return index === 0 ? KB1 : index === 1 ? KB2 : null;
+    }
+    beginFrame() {
+      let raw = [];
+      try { raw = navigator.getGamepads ? Array.from(navigator.getGamepads()) : []; } catch (e) { raw = []; }
+      this.pads = raw.filter(Boolean).map((g) => ({ axes: g.axes.slice(), buttons: g.buttons.map((b) => b.pressed) }));
+    }
+    endFrame() {
+      this.just.clear();
+      this.padPrev = this.pads.map((p) => p.buttons.slice());
+    }
+    padJust(i, b) {
+      const p = this.pads[i];
+      return !!(p && p.buttons[b] && !(this.padPrev[i] && this.padPrev[i][b]));
+    }
+    padsConnected() { return this.pads.length; }
+    any(list, set) { return list.some((c) => set.has(c)); }
+    forPlayer(index, count) {
+      const kb = Input.bindings(index, count);
+      let mx = 0, my = 0, pick = false, use = false, dash = false;
+      if (kb) {
+        mx = (this.any(kb.right, this.down) ? 1 : 0) - (this.any(kb.left, this.down) ? 1 : 0);
+        my = (this.any(kb.down, this.down) ? 1 : 0) - (this.any(kb.up, this.down) ? 1 : 0);
+        pick = this.any(kb.pick, this.just);
+        use = this.any(kb.use, this.down);
+        dash = this.any(kb.dash, this.just);
+      }
+      const p = this.pads[index];
+      if (p) {
+        let ax = p.axes[0] || 0, ay = p.axes[1] || 0;
+        if (Math.hypot(ax, ay) < 0.25) { ax = 0; ay = 0; }
+        if (p.buttons[15]) ax = 1; if (p.buttons[14]) ax = -1;
+        if (p.buttons[13]) ay = 1; if (p.buttons[12]) ay = -1;
+        if (ax || ay) { mx = ax; my = ay; }
+        pick = pick || this.padJust(index, 0);
+        use = use || !!p.buttons[2];
+        dash = dash || this.padJust(index, 1);
+      }
+      return { mx, my, pick, use, dash };
+    }
+    pausePressed() {
+      if (this.just.has('Escape') || this.just.has('KeyP')) return true;
+      return this.pads.some((_, i) => this.padJust(i, 9));
+    }
+  }
+  Input.KB1 = KB1; Input.KB2 = KB2; Input.SOLO = SOLO;
+  PP.Input = Input;
+})();
+</script>
+<script>/* src/core/audio.js */
+// AudioManager: efeitos sintetizados com WebAudio (sem arquivos externos).
+(function () {
+  const PP = (window.PP = window.PP || {});
+  class Audio {
+    constructor() { this.ctx = null; this.enabled = true; this.last = {}; }
+    unlock() {
+      try {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          this.ctx = new AC();
+          this.master = this.ctx.createGain();
+          this.master.gain.value = 0.45;
+          this.master.connect(this.ctx.destination);
+        }
+        if (this.ctx.state === 'suspended') this.ctx.resume();
+      } catch (e) { this.ctx = null; }
+    }
+    tone(f, d, type = 'sine', v = 0.2, f2 = null, delay = 0) {
+      const c = this.ctx, t = c.currentTime + delay;
+      const o = c.createOscillator(), g = c.createGain();
+      o.type = type; o.frequency.setValueAtTime(f, t);
+      if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(v, t + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      o.connect(g); g.connect(this.master); o.start(t); o.stop(t + d + 0.02);
+    }
+    noise(d, v = 0.2, freq = 1200, delay = 0, q = 1) {
+      const c = this.ctx, t = c.currentTime + delay;
+      const len = Math.max(1, Math.floor(c.sampleRate * d));
+      const buf = c.createBuffer(1, len, c.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+      const src = c.createBufferSource(); src.buffer = buf;
+      const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q;
+      const g = c.createGain(); g.gain.value = v;
+      src.connect(f); f.connect(g); g.connect(this.master); src.start(t);
+    }
+    play(name) {
+      if (!this.ctx || !this.enabled) return;
+      const now = performance.now();
+      if (this.last[name] && now - this.last[name] < 45) return;
+      this.last[name] = now;
+      switch (name) {
+        case 'pick': this.tone(520, 0.08, 'triangle', 0.18, 760); break;
+        case 'drop': this.tone(420, 0.09, 'triangle', 0.16, 260); break;
+        case 'chop': this.noise(0.05, 0.35, 2600, 0, 3); this.tone(180, 0.04, 'square', 0.05); break;
+        case 'chopDone': this.tone(660, 0.07, 'triangle', 0.15); this.tone(990, 0.1, 'triangle', 0.15, null, 0.07); break;
+        case 'plop': this.tone(300, 0.12, 'sine', 0.25, 120); this.noise(0.08, 0.12, 600); break;
+        case 'ready': this.tone(880, 0.15, 'sine', 0.2); this.tone(1320, 0.25, 'sine', 0.18, null, 0.12); break;
+        case 'warn': this.tone(740, 0.08, 'square', 0.08); break;
+        case 'burn': this.noise(0.6, 0.25, 500, 0, 0.7); this.tone(160, 0.5, 'sawtooth', 0.08, 70); break;
+        case 'pour': this.noise(0.25, 0.18, 900, 0, 0.8); this.tone(500, 0.2, 'sine', 0.08, 300); break;
+        case 'deliver': [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.16, 'triangle', 0.17, null, i * 0.07)); break;
+        case 'combo': [784, 988, 1175, 1568].forEach((f, i) => this.tone(f, 0.12, 'square', 0.06, null, 0.3 + i * 0.06)); break;
+        case 'fail': this.tone(330, 0.25, 'sawtooth', 0.12, 160); this.tone(247, 0.35, 'sawtooth', 0.1, 110, 0.18); break;
+        case 'deny': this.tone(200, 0.12, 'square', 0.08, 150); break;
+        case 'order': this.tone(988, 0.08, 'sine', 0.12); this.tone(1319, 0.12, 'sine', 0.12, null, 0.08); break;
+        case 'wash': this.noise(0.12, 0.14, 1800, 0, 0.6); break;
+        case 'washDone': this.tone(1200, 0.08, 'sine', 0.12); this.tone(1600, 0.1, 'sine', 0.1, null, 0.06); break;
+        case 'trash': this.noise(0.18, 0.25, 400, 0, 0.8); this.tone(220, 0.15, 'triangle', 0.1, 90); break;
+        case 'bump': this.tone(150, 0.07, 'sine', 0.22, 90); break;
+        case 'dash': this.noise(0.12, 0.12, 3000, 0, 0.5); break;
+        case 'return': this.tone(400, 0.06, 'triangle', 0.1); this.tone(450, 0.06, 'triangle', 0.1, null, 0.06); break;
+        case 'tick': this.tone(1000, 0.04, 'square', 0.06); break;
+        case 'go': this.tone(523, 0.12, 'square', 0.1); this.tone(1047, 0.3, 'square', 0.1, null, 0.12); break;
+        case 'count': this.tone(523, 0.1, 'square', 0.08); break;
+        case 'end': [784, 659, 523, 392].forEach((f, i) => this.tone(f, 0.2, 'triangle', 0.15, null, i * 0.12)); this.noise(0.5, 0.2, 1500, 0.5); break;
+        case 'star': this.tone(1047, 0.25, 'triangle', 0.15, 1568); break;
+      }
+    }
+  }
+  PP.Audio = Audio;
+})();
+</script>
+<script>/* src/core/save.js */
+// SaveSystem: recordes e estrelas por fase e por número de jogadores.
+// Valida o conteúdo; save corrompido vira save novo sem travar o jogo.
+(function () {
+  const PP = (window.PP = window.PP || {});
+  const KEY = 'panela-de-pressao.save.v1';
+  const fresh = () => ({ version: 1, levels: {}, settings: { sound: true } });
+  function valid(d) {
+    if (!d || typeof d !== 'object' || d.version !== 1) return false;
+    if (!d.levels || typeof d.levels !== 'object') return false;
+    for (const lv of Object.values(d.levels)) {
+      if (!lv || typeof lv !== 'object') return false;
+      for (const r of Object.values(lv)) if (!r || typeof r.best !== 'number' || typeof r.stars !== 'number') return false;
+    }
+    return !!d.settings && typeof d.settings === 'object';
+  }
+  PP.save = {
+    data: fresh(),
+    load() {
+      try {
+        const raw = localStorage.getItem(KEY);
+        const d = raw ? JSON.parse(raw) : null;
+        this.data = valid(d) ? d : fresh();
+      } catch (e) { this.data = fresh(); }
+      return this.data;
+    },
+    store() { try { localStorage.setItem(KEY, JSON.stringify(this.data)); } catch (e) { /* sem armazenamento: segue sem salvar */ } },
+    record(levelId, players) { return (this.data.levels[levelId] || {})[players] || { best: 0, stars: 0 }; },
+    submit(levelId, players, score, stars) {
+      const lv = (this.data.levels[levelId] = this.data.levels[levelId] || {});
+      const prev = lv[players] || { best: 0, stars: 0 };
+      const isRecord = score > prev.best;
+      lv[players] = { best: Math.max(prev.best, score), stars: Math.max(prev.stars, stars) };
+      this.store();
+      return { isRecord, previous: prev.best };
+    },
+  };
+})();
+</script>
+<script>/* src/game/items.js */
+// IngredientSystem + PlateSystem: fábrica de objetos carregáveis e seus estados.
+(function () {
+  const PP = (window.PP = window.PP || {});
+  let nextId = 1;
+  const potCfg = () => PP.data.cooking.pot;
+  const I = (PP.items = {
+    ingredient: (type) => ({ id: nextId++, kind: 'ingredient', type, state: 'whole', chop: 0 }),
+    pot: () => ({ id: nextId++, kind: 'pot', contents: [], cook: 0, burnt: false, notified: 'empty', warnT: 0 }),
+    plate: () => ({ id: nextId++, kind: 'plate', food: null }),
+    dirtyStack: (n) => ({ id: nextId++, kind: 'dirtyStack', n }),
+
+    potRequired: (p) => p.contents.length * potCfg().perIngredient,
+    potState(p) {
+      if (p.burnt) return 'burnt';
+      if (!p.contents.length) return 'empty';
+      const req = I.potRequired(p);
+      if (p.cook < req) return 'cooking';
+      // Incompleta: cozinhou o que tinha e espera o resto sem queimar.
+      if (p.contents.length < potCfg().capacity) return 'waiting';
+      if (p.cook < req + potCfg().warnAfter) return 'ready';
+      return 'overcooking';
+    },
+    potCanAccept(p, ing) {
+      return ing.kind === 'ingredient' && !p.burnt && p.contents.length < potCfg().capacity &&
+        ing.state === 'chopped' && PP.data.ingredients[ing.type].cook === 'pot';
+    },
+    potServable(p) { const s = I.potState(p); return s === 'ready' || s === 'overcooking'; },
+    resetPot(p) { p.contents = []; p.cook = 0; p.burnt = false; p.notified = 'empty'; p.warnT = 0; },
+    pourPot(pot, plate) {
+      plate.food = { kind: 'soup', ingredients: pot.contents.slice(), burnt: false };
+      I.resetPot(pot);
+    },
+  });
+})();
+</script>
+<script>/* src/game/kitchen.js */
+// LevelManager: transforma o mapa da fase em estações reais com estado.
+(function () {
+  const PP = (window.PP = window.PP || {});
+  const LEGEND = { '#': 'counter', '.': 'floor', T: 'crate', O: 'crate', M: 'crate', C: 'board', S: 'stove', P: 'pass', R: 'return', W: 'sink', D: 'rack', X: 'trash' };
+  const CRATE = { T: 'tomato', O: 'onion', M: 'mushroom' };
+
+  class Kitchen {
+    constructor(def) {
+      this.def = def;
+      this.h = def.map.length;
+      this.w = def.map[0].length;
+      this.tiles = [];
+      this.byType = {};
+      for (let y = 0; y < this.h; y++) {
+        const row = [];
+        for (let x = 0; x < this.w; x++) {
+          const ch = def.map[y][x];
+          const type = LEGEND[ch];
+          if (!type) throw new Error('Símbolo de mapa desconhecido: ' + ch);
+          const t = { x, y, type, item: null };
+          if (type === 'crate') t.ingredient = CRATE[ch];
+          if (type === 'stove') t.item = PP.items.pot();
+          if (type === 'return') t.dirty = 0;
+          if (type === 'sink') { t.dirty = 0; t.wash = 0; }
+          if (type === 'rack') t.clean = 0;
+          row.push(t);
+          (this.byType[type] = this.byType[type] || []).push(t);
+        }
+        this.tiles.push(row);
+      }
+      const racks = this.of('rack');
+      if (racks.length) racks[0].clean = def.plates;
+      for (const s of this.of('sink')) s.rack = this.nearest(s, racks);
+    }
+    of(type) { return this.byType[type] || []; }
+    nearest(t, list) {
+      let best = null, bd = Infinity;
+      for (const o of list) { const d = Math.abs(o.x - t.x) + Math.abs(o.y - t.y); if (d < bd) { bd = d; best = o; } }
+      return best;
+    }
+    tile(x, y) { return x < 0 || y < 0 || x >= this.w || y >= this.h ? null : this.tiles[y][x]; }
+    solid(x, y) { const t = this.tile(x, y); return !t || t.type !== 'floor'; }
+  }
+  PP.Kitchen = Kitchen;
+})();
+</script>
+<script>/* src/game/player.js */
+// PlayerController + física: aceleração rápida, dash, colisão com balcões e entre cozinheiros.
+(function () {
+  const PP = (window.PP = window.PP || {});
+  class Player {
+    constructor(index, x, y, look) {
+      this.index = index; this.look = look;
+      this.x = x; this.y = y; this.vx = 0; this.vy = 0;
+      this.fx = 0; this.fy = 1; // direção para onde está virado
+      this.r = PP.data.player.radius;
+      this.held = null; this.working = null;
+      this.dashT = 0; this.dashCd = 0; this.walkT = 0; this.moving = false;
+      this.sfxT = 0; this.bumpT = 0;
+    }
+    update(dt, inp, session) {
+      const P = PP.data.player;
+      let mx = inp.mx, my = inp.my;
+      const len = Math.hypot(mx, my);
+      if (len > 1) { mx /= len; my /= len; } // diagonal normalizada
+      const moving = len > 0.15;
+      if (moving) { const l = Math.hypot(mx, my); this.fx = mx / l; this.fy = my / l; }
+      if (this.dashT > 0) {
+        this.dashT -= dt;
+      } else {
+        const a = Math.min(1, (moving ? P.accel : P.decel) * dt);
+        this.vx += (mx * P.speed - this.vx) * a;
+        this.vy += (my * P.speed - this.vy) * a;
+      }
+      this.dashCd -= dt; this.bumpT -= dt;
+      if (inp.dash && this.dashCd <= 0) {
+        this.dashT = P.dashTime; this.dashCd = P.dashCooldown;
+        this.vx = this.fx * P.dashSpeed; this.vy = this.fy * P.dashSpeed;
+        session.sfx('dash');
+        session.puff(this.x, this.y + 0.2, '#ffffff', 5);
+      }
+      this.x += this.vx * dt; this.y += this.vy * dt;
+      const sp = Math.hypot(this.vx, this.vy);
+      this.moving = sp > 0.5;
+      this.walkT += dt * Math.min(sp, P.speed) * 1.6;
+    }
+  }
+
+  const physics = {
+    // Empurra o círculo do jogador para fora de qualquer bloco sólido.
+    walls(p, k) {
+      for (let iter = 0; iter < 3; iter++) {
+        let hit = false;
+        const x0 = Math.floor(p.x - p.r), x1 = Math.floor(p.x + p.r);
+        const y0 = Math.floor(p.y - p.r), y1 = Math.floor(p.y + p.r);
+        for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
+          if (!k.solid(tx, ty)) continue;
+          const cx = Math.max(tx, Math.min(p.x, tx + 1)), cy = Math.max(ty, Math.min(p.y, ty + 1));
+          let dx = p.x - cx, dy = p.y - cy;
+          const d2 = dx * dx + dy * dy;
+          if (d2 >= p.r * p.r) continue;
+          hit = true;
+          if (d2 > 1e-10) {
+            const d = Math.sqrt(d2); dx /= d; dy /= d;
+            p.x += dx * (p.r - d); p.y += dy * (p.r - d);
+            const vn = p.vx * dx + p.vy * dy;
+            if (vn < 0) { p.vx -= vn * dx; p.vy -= vn * dy; }
+          } else {
+            // Centro dentro do bloco (raro): sai pelo lado mais próximo.
+            const l = p.x - tx, r = tx + 1 - p.x, u = p.y - ty, b = ty + 1 - p.y;
+            const m = Math.min(l, r, u, b);
+            if (m === l) p.x = tx - p.r; else if (m === r) p.x = tx + 1 + p.r; else if (m === u) p.y = ty - p.r; else p.y = ty + 1 + p.r;
+          }
+        }
+        if (!hit) break;
+      }
+    },
+    // Cozinheiros não se atravessam: separa e dá um pequeno empurrão.
+    players(list, k, session) {
+      for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
+        const a = list[i], b = list[j];
+        let dx = b.x - a.x, dy = b.y - a.y;
+        let d = Math.hypot(dx, dy);
+        const min = a.r + b.r;
+        if (d >= min) continue;
+        if (d < 1e-6) { dx = j % 2 ? 1 : -1; dy = 0.3; d = Math.hypot(dx, dy); }
+        const nx = dx / d, ny = dy / d, over = min - d;
+        a.x -= nx * over / 2; a.y -= ny * over / 2;
+        b.x += nx * over / 2; b.y += ny * over / 2;
+        const rel = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
+        if (rel > 2) {
+          const imp = Math.min(rel, 8) * 0.5 * (PP.data.player.bump / 2.2);
+          a.vx -= nx * imp; a.vy -= ny * imp; b.vx += nx * imp; b.vy += ny * imp;
+          if (a.bumpT <= 0) { session.sfx('bump'); a.bumpT = b.bumpT = 0.3; }
+        }
+        physics.walls(a, k); physics.walls(b, k);
+      }
+    },
+  };
+  PP.Player = Player;
+  PP.physics = physics;
+})();
+</script>
+<script>/* src/game/interaction.js */
+// InteractionSystem: botão "pegar/soltar" e botão "usar" são contextuais
+// ao bloco em frente ao cozinheiro.
+(function () {
+  const PP = (window.PP = window.PP || {});
+  const I = () => PP.items;
+
+  const X = (PP.interaction = {
+    // Bloco em frente: eixo dominante da direção; se for chão, tenta o outro eixo.
+    target(p, k) {
+      const tx = Math.floor(p.x), ty = Math.floor(p.y);
+      const ax = Math.abs(p.fx), ay = Math.abs(p.fy);
+      const primary = ax >= ay ? [Math.sign(p.fx), 0] : [0, Math.sign(p.fy)];
+      const secondary = ax >= ay ? [0, Math.sign(p.fy)] : [Math.sign(p.fx), 0];
+      const t1 = k.tile(tx + primary[0], ty + primary[1]);
+      if (t1 && t1.type !== 'floor') return t1;
+      if (Math.min(ax, ay) > 0.3) {
+        const t2 = k.tile(tx + secondary[0], ty + secondary[1]);
+        if (t2 && t2.type !== 'floor') return t2;
+      }
+      return null;
+    },
+
+    pick(p, s) {
+      const t = X.target(p, s.kitchen);
+      const h = p.held;
+      if (!t) { if (h) s.deny(p.x, p.y - 0.6, 'Coloque num balcão'); return; }
+      switch (t.type) {
+        case 'crate':
+          if (!h) { p.held = I().ingredient(t.ingredient); s.sfx('pick'); return; }
+          return s.denyTile(t, 'Mãos ocupadas');
+        case 'counter': case 'board': case 'stove':
+          return X.storage(p, t, s);
+        case 'pass':
+          if (!h) return;
+          if (h.kind !== 'plate') return s.denyTile(t, 'Sirva num prato');
+          if (!h.food) return s.denyTile(t, 'Prato vazio');
+          {
+            const res = s.orders.deliver(h.food, t);
+            if (res.ok) { p.held = null; s.queueReturn(); }
+            else s.denyTile(t, res.reason);
+          }
+          return;
+        case 'return':
+          if (!h && t.dirty > 0) { p.held = I().dirtyStack(t.dirty); t.dirty = 0; s.sfx('pick'); return; }
+          if (h && h.kind === 'dirtyStack') { t.dirty += h.n; p.held = null; s.sfx('drop'); return; }
+          if (h) s.denyTile(t, 'Só pratos sujos');
+          return;
+        case 'sink':
+          if (h && h.kind === 'dirtyStack') { t.dirty += h.n; p.held = null; s.sfx('drop'); return; }
+          if (h) s.denyTile(t, 'Só pratos sujos');
+          return;
+        case 'rack':
+          if (!h && t.clean > 0) { t.clean--; p.held = I().plate(); s.sfx('pick'); return; }
+          if (h && h.kind === 'plate' && !h.food) { t.clean++; p.held = null; s.sfx('drop'); return; }
+          if (h) s.denyTile(t, 'Só pratos limpos');
+          return;
+        case 'trash':
+          if (!h) return;
+          if (h.kind === 'ingredient') { p.held = null; s.stats.wasted++; s.sfx('trash'); s.puff(t.x + 0.5, t.y + 0.3, '#8a8f96', 6); return; }
+          if (h.kind === 'pot') {
+            if (!h.contents.length && !h.burnt) return s.denyTile(t, 'Panela vazia');
+            I().resetPot(h); s.stats.wasted++; s.sfx('trash'); s.puff(t.x + 0.5, t.y + 0.3, '#5b5249', 8); return;
+          }
+          if (h.kind === 'plate') {
+            if (!h.food) return s.denyTile(t, 'Prato vazio');
+            h.food = null; s.stats.wasted++; s.sfx('trash'); return;
+          }
+          return s.denyTile(t, 'Leve para a pia');
+      }
+    },
+
+    storage(p, t, s) {
+      const h = p.held, it = t.item;
+      if (!h) {
+        if (!it) return;
+        p.held = it; t.item = null; s.sfx('pick'); return;
+      }
+      if (!it) {
+        if (t.type === 'board' && h.kind !== 'ingredient') return s.denyTile(t, 'Só ingredientes');
+        if (t.type === 'stove' && h.kind !== 'pot') return s.denyTile(t, 'Só panelas');
+        t.item = h; p.held = null; s.sfx('drop'); return;
+      }
+      if (X.combine(p, t, s)) return;
+      s.denyTile(t, 'Espaço ocupado');
+    },
+
+    // Combinações entre o que está na mão e o que está no balcão.
+    combine(p, t, s) {
+      const h = p.held, it = t.item, items = I();
+      if (it.kind === 'pot' && h.kind === 'ingredient') {
+        if (items.potCanAccept(it, h)) { it.contents.push(h.type); p.held = null; s.sfx('plop'); s.puff(t.x + 0.5, t.y + 0.2, '#ffffff', 4); }
+        else s.denyTile(t, X.potReason(it, h));
+        return true;
+      }
+      if (h.kind === 'pot' && it.kind === 'ingredient') {
+        if (items.potCanAccept(h, it)) { h.contents.push(it.type); t.item = null; s.sfx('plop'); }
+        else s.denyTile(t, X.potReason(h, it));
+        return true;
+      }
+      if (h.kind === 'plate' && it.kind === 'pot') return X.pour(it, h, s, t);
+      if (h.kind === 'pot' && it.kind === 'plate') return X.pour(h, it, s, t);
+      if (h.kind === 'dirtyStack' && it.kind === 'dirtyStack') { it.n += h.n; p.held = null; s.sfx('drop'); return true; }
+      return false;
+    },
+    potReason(pot, ing) {
+      if (pot.burnt) return 'Panela queimada';
+      if (ing.state !== 'chopped') return 'Corte primeiro';
+      if (pot.contents.length >= PP.data.cooking.pot.capacity) return 'Panela cheia';
+      return 'Não vai na panela';
+    },
+    pour(pot, plate, s, t) {
+      if (plate.food) { s.denyTile(t, 'Prato já servido'); return true; }
+      if (!pot.contents.length) { s.denyTile(t, 'Panela vazia'); return true; }
+      if (pot.burnt) { s.denyTile(t, 'Queimou! Jogue no lixo'); return true; }
+      if (I().potState(pot) === 'waiting') { s.denyTile(t, 'Faltam ingredientes'); return true; }
+      if (!I().potServable(pot)) { s.denyTile(t, 'Ainda cozinhando'); return true; }
+      I().pourPot(pot, plate); s.sfx('pour'); return true;
+    },
+
+    // Ação contínua (segurar o botão): cortar e lavar. Exige mãos livres.
+    use(p, s, dt, busy) {
+      p.working = null;
+      if (p.held) return;
+      const t = X.target(p, s.kitchen);
+      if (!t || busy.has(t)) return;
+      if (t.type === 'board' && t.item && t.item.kind === 'ingredient' && t.item.state === 'whole') {
+        const def = PP.data.ingredients[t.item.type];
+        if (def.prep !== 'chop') return;
+        busy.add(t); p.working = 'chop';
+        t.item.chop += dt / def.chopTime;
+        p.sfxT -= dt;
+        if (p.sfxT <= 0) { p.sfxT = 0.2; s.sfx('chop'); s.bits(t.x + 0.5, t.y + 0.3, def.color); }
+        if (t.item.chop >= 1) { t.item.chop = 1; t.item.state = 'chopped'; s.sfx('chopDone'); s.stats.chopped++; }
+      } else if (t.type === 'sink' && t.dirty > 0 && t.rack) {
+        busy.add(t); p.working = 'wash';
+        t.wash += dt / PP.data.cooking.washTime;
+        p.sfxT -= dt;
+        if (p.sfxT <= 0) { p.sfxT = 0.25; s.sfx('wash'); s.bits(t.x + 0.5, t.y + 0.3, '#9fd6f2'); }
+        if (t.wash >= 1) { t.wash = 0; t.dirty--; t.rack.clean++; s.sfx('washDone'); }
+      }
+    },
+  });
+})();
+</script>
+<script>/* src/game/stations.js */
+// CookingSystem + WashingSystem (retorno de pratos): atualiza o que roda sozinho.
+(function () {
+  const PP = (window.PP = window.PP || {});
+  PP.stations = {
+    update(s, dt) {
+      const cfg = PP.data.cooking.pot, I = PP.items;
+      for (const t of s.kitchen.of('stove')) {
+        const pot = t.item;
+        if (!pot || pot.kind !== 'pot') continue;
+        if (pot.burnt) { if (Math.random() < dt * 6) s.smoke(t.x + 0.5, t.y + 0.1); continue; }
+        if (!pot.contents.length) continue;
+        if (I.potState(pot) === 'waiting') { pot.notified = 'waiting'; continue; }
+        pot.cook += dt;
+        if (Math.random() < dt * 3) s.steam(t.x + 0.5, t.y + 0.1);
+        if (pot.cook >= I.potRequired(pot) + cfg.burnAfter) {
+          pot.burnt = true; s.stats.burnt++;
+          s.sfx('burn'); s.float(t.x + 0.5, t.y - 0.3, 'Queimou!', '#ff6b4a');
+        }
+        const st = I.potState(pot);
+        if (st !== pot.notified) {
+          if (st === 'ready') { s.sfx('ready'); s.float(t.x + 0.5, t.y - 0.3, 'Pronto!', '#5fe0a8'); }
+          pot.notified = st;
+        }
+        if (st === 'overcooking') {
+          const left = I.potRequired(pot) + cfg.burnAfter - pot.cook;
+          pot.warnT -= dt;
+          if (pot.warnT <= 0) { s.sfx('warn'); pot.warnT = Math.max(0.25, left / 6); }
+          if (Math.random() < dt * 4) s.smoke(t.x + 0.5, t.y + 0.1, 0.5);
+        }
+      }
+      // Pratos entregues voltam sujos depois de alguns segundos.
+      const ret = s.kitchen.of('return')[0];
+      for (let i = s.returns.length - 1; i >= 0; i--) {
+        s.returns[i] -= dt;
+        if (s.returns[i] <= 0) {
+          s.returns.splice(i, 1);
+          if (ret) { ret.dirty++; s.sfx('return'); } else { const rack = s.kitchen.of('rack')[0]; if (rack) rack.clean++; }
+        }
+      }
+    },
+  };
+})();
+</script>
+<script>/* src/game/orders.js */
+// OrderSystem + ComboSystem + ScoreSystem.
+(function () {
+  const PP = (window.PP = window.PP || {});
+  let nextId = 1;
+  class Orders {
+    constructor(session, def, players) {
+      this.s = session; this.cfg = def.orders; this.recipes = def.recipes;
+      this.interval = this.cfg.interval[players] || this.cfg.interval[1];
+      this.list = []; this.timer = this.interval; this.combo = 0;
+    }
+    start() { for (let i = 0; i < this.cfg.initial; i++) this.spawn(); }
+    spawn() {
+      if (this.list.length >= this.cfg.max) return;
+      const r = this.recipes[Math.floor(this.s.rng() * this.recipes.length)];
+      this.list.push({ id: nextId++, recipe: r, total: this.cfg.expire, left: this.cfg.expire, flash: 0, born: this.s.elapsed });
+      this.s.sfx('order');
+    }
+    update(dt) {
+      for (const o of this.list) { o.left -= dt; o.flash = Math.max(0, o.flash - dt); }
+      for (let i = this.list.length - 1; i >= 0; i--) {
+        if (this.list[i].left > 0) continue;
+        this.list.splice(i, 1);
+        const pen = PP.data.scoring.expirePenalty;
+        this.s.score = Math.max(0, this.s.score - pen);
+        this.combo = 0; this.s.stats.failed++;
+        this.s.sfx('fail');
+        this.s.banner('Pedido perdido  −' + pen, '#ff6b4a');
+        this.s.shake = 0.3;
+      }
+      this.timer -= dt;
+      if (!this.list.length && this.timer > this.cfg.emptyDelay) this.timer = this.cfg.emptyDelay;
+      if (this.timer <= 0) { this.spawn(); this.timer = this.interval; }
+    }
+    // Entrega: reconhece a receita, prioriza o pedido mais antigo dessa receita.
+    deliver(food, tile) {
+      const rid = PP.recipes.match(food);
+      if (!rid) return { ok: false, reason: food.burnt ? 'Comida queimada' : 'Receita errada' };
+      const idx = this.list.findIndex((o) => o.recipe === rid);
+      if (idx < 0) return { ok: false, reason: 'Ninguém pediu isso' };
+      const o = this.list.splice(idx, 1)[0];
+      const S = PP.data.scoring;
+      this.combo = idx === 0 ? Math.min(S.maxCombo, this.combo + 1) : 1; // fora de ordem quebra o combo
+      const frac = Math.max(0, o.left / o.total);
+      const tip = Math.max(1, Math.round(S.maxTip * frac)) * this.combo;
+      const base = PP.data.recipes[rid].points;
+      this.s.score += base + tip;
+      const st = this.s.stats;
+      st.delivered++; st.tips += tip; st.maxCombo = Math.max(st.maxCombo, this.combo);
+      this.s.sfx('deliver');
+      if (this.combo >= 2) this.s.sfx('combo');
+      this.s.float(tile.x + 0.5, tile.y - 0.2, '+' + (base + tip), '#ffe066', 1.4);
+      this.s.banner('Gorjeta +' + tip + (this.combo >= 2 ? '   Combo x' + this.combo : ''), '#ffe066');
+      this.s.confetti(tile.x + 0.5, tile.y + 0.3);
+      if (!this.list.length) this.timer = Math.min(this.timer, this.cfg.emptyDelay);
+      return { ok: true, points: base + tip, tip };
+    }
+  }
+  PP.Orders = Orders;
+})();
+</script>
+<script>/* src/game/session.js */
+// GameManager de uma partida: timer da fase, ordem de atualização dos sistemas,
+// efeitos visuais e cálculo do resultado.
+(function () {
+  const PP = (window.PP = window.PP || {});
+  class Session {
+    constructor({ def, players, input, audio, seed = 1, onEnd = () => {} }) {
+      this.def = def; this.input = input; this.audio = audio; this.onEnd = onEnd;
+      this.rng = PP.util.rng(seed);
+      this.kitchen = new PP.Kitchen(def);
+      this.players = def.spawns.slice(0, players).map((sp, i) => new PP.Player(i, sp[0], sp[1], PP.data.characters[i]));
+      this.orders = new PP.Orders(this, def, players);
+      this.timeLeft = def.duration; this.elapsed = 0;
+      this.state = 'countdown'; this.countdown = 2.6; this.lastCount = 4;
+      this.paused = false; this.score = 0; this.shake = 0;
+      this.stats = { delivered: 0, failed: 0, tips: 0, maxCombo: 0, burnt: 0, wasted: 0, chopped: 0 };
+      this.returns = []; this.fx = []; this.floaters = []; this.banners = [];
+      this.lastTick = Math.ceil(def.duration);
+      this.result = null;
+    }
+    // ---- feedback ----
+    sfx(n) { if (this.audio) this.audio.play(n); }
+    float(x, y, text, color, scale = 1) { this.floaters.push({ x, y, text, color, scale, life: 1.2, max: 1.2 }); }
+    banner(text, color) { this.banners.push({ text, color, life: 1.8 }); if (this.banners.length > 3) this.banners.shift(); }
+    deny(x, y, text) {
+      this.sfx('deny');
+      if (!this.floaters.some((f) => f.text === text && f.life > 0.9)) this.float(x, y, text, '#ffb3a7', 0.8);
+    }
+    denyTile(t, text) { this.deny(t.x + 0.5, t.y - 0.2, text); }
+    particle(o) { if (this.fx.length < 400) this.fx.push(o); }
+    puff(x, y, color, n) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28; this.particle({ x, y, vx: Math.cos(a) * 1.5, vy: Math.sin(a) * 1.5, life: 0.4, max: 0.4, color, size: 0.08, kind: 'dot' }); } }
+    bits(x, y, color) { for (let i = 0; i < 3; i++) this.particle({ x: x + (Math.random() - 0.5) * 0.3, y, vx: (Math.random() - 0.5) * 2.5, vy: -1.5 - Math.random() * 1.5, g: 9, life: 0.45, max: 0.45, color, size: 0.06, kind: 'dot' }); }
+    steam(x, y) { this.particle({ x: x + (Math.random() - 0.5) * 0.3, y, vx: (Math.random() - 0.5) * 0.2, vy: -0.6, life: 1.1, max: 1.1, color: 'rgba(255,255,255,0.55)', size: 0.12, grow: 0.15, kind: 'smoke' }); }
+    smoke(x, y, a = 0.8) { this.particle({ x: x + (Math.random() - 0.5) * 0.4, y, vx: (Math.random() - 0.5) * 0.3, vy: -0.8, life: 1.6, max: 1.6, color: `rgba(50,45,45,${a})`, size: 0.16, grow: 0.3, kind: 'smoke' }); }
+    confetti(x, y) {
+      const cols = ['#ffe066', '#5fe0a8', '#ff6b6b', '#6cc4ff', '#ffffff'];
+      for (let i = 0; i < 18; i++) { const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.2; const sp = 2 + Math.random() * 3; this.particle({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, g: 7, life: 0.9, max: 0.9, color: cols[i % cols.length], size: 0.07, kind: 'dot' }); }
+    }
+    queueReturn() { this.returns.push(this.def.plateReturnDelay); }
+
+    // ---- laço principal ----
+    update(dt) {
+      this.updateFx(dt);
+      if (this.paused || this.state === 'ended') return;
+      this.elapsed += dt;
+      const n = this.players.length;
+      const inputs = this.players.map((p) => this.input.forPlayer(p.index, n));
+      if (this.state === 'countdown') {
+        this.countdown -= dt;
+        const c = Math.ceil(this.countdown);
+        if (c < this.lastCount && c > 0) { this.lastCount = c; this.sfx('count'); }
+        if (this.countdown <= 0) { this.state = 'playing'; this.orders.start(); this.sfx('go'); this.banner('Já!', '#5fe0a8'); }
+        for (const p of this.players) p.update(dt, { mx: 0, my: 0 }, this);
+        return;
+      }
+      this.timeLeft -= dt;
+      const sec = Math.ceil(this.timeLeft);
+      if (sec < this.lastTick) { this.lastTick = sec; if (sec <= 10 && sec > 0) this.sfx('tick'); }
+
+      for (let i = 0; i < n; i++) this.players[i].update(dt, inputs[i], this);
+      for (const p of this.players) PP.physics.walls(p, this.kitchen);
+      PP.physics.players(this.players, this.kitchen, this);
+      const busy = new Set();
+      for (let i = 0; i < n; i++) {
+        const p = this.players[i];
+        if (inputs[i].pick) PP.interaction.pick(p, this);
+        if (inputs[i].use) PP.interaction.use(p, this, dt, busy); else p.working = null;
+      }
+      PP.stations.update(this, dt);
+      this.orders.update(dt);
+      if (this.timeLeft <= 0) this.end();
+    }
+    updateFx(dt) {
+      this.shake = Math.max(0, this.shake - dt);
+      for (let i = this.fx.length - 1; i >= 0; i--) {
+        const f = this.fx[i];
+        f.life -= dt; if (f.life <= 0) { this.fx.splice(i, 1); continue; }
+        if (f.g) f.vy += f.g * dt;
+        f.x += f.vx * dt; f.y += f.vy * dt;
+        if (f.grow) f.size += f.grow * dt;
+      }
+      for (let i = this.floaters.length - 1; i >= 0; i--) { const f = this.floaters[i]; f.life -= dt; f.y -= dt * 0.6; if (f.life <= 0) this.floaters.splice(i, 1); }
+      for (let i = this.banners.length - 1; i >= 0; i--) { this.banners[i].life -= dt; if (this.banners[i].life <= 0) this.banners.splice(i, 1); }
+    }
+    end() {
+      this.timeLeft = 0; this.state = 'ended';
+      for (const p of this.players) { p.vx = p.vy = 0; p.working = null; }
+      const n = this.players.length;
+      const th = this.def.stars[n] || this.def.stars[1];
+      const stars = th.filter((v) => this.score >= v).length;
+      this.result = { score: this.score, stars, thresholds: th, players: n, stats: { ...this.stats }, level: this.def };
+      this.sfx('end');
+      this.onEnd(this.result);
+    }
+    // Conta todos os pratos do jogo (para detectar duplicação ou sumiço).
+    countPlates() {
+      let n = this.returns.length;
+      const add = (it) => { if (!it) return; if (it.kind === 'plate') n++; else if (it.kind === 'dirtyStack') n += it.n; };
+      for (const row of this.kitchen.tiles) for (const t of row) {
+        add(t.item);
+        if (t.type === 'rack') n += t.clean;
+        if (t.type === 'sink' || t.type === 'return') n += t.dirty;
+      }
+      for (const p of this.players) add(p.held);
+      return n;
+    }
+    countPots() {
+      let n = 0;
+      for (const row of this.kitchen.tiles) for (const t of row) if (t.item && t.item.kind === 'pot') n++;
+      for (const p of this.players) if (p.held && p.held.kind === 'pot') n++;
+      return n;
+    }
+  }
+  PP.Session = Session;
+})();
+</script>
+<script>/* src/render/renderer.js */
+// Renderização da cozinha em perspectiva elevada (balcões com altura) + HUD.
+(function () {
+  const PP = (window.PP = window.PP || {});
+  const C = {
+    bg: '#1e2a36', wall: '#33465a', wallTrim: '#43596f', wallTile: '#3b5064',
+    floorA: '#f0e4cd', floorB: '#e5d4b6',
+    top: '#d9a46c', topEdge: '#b97f4b', front: '#8f5b35', frontDark: '#71462a',
+    steel: '#b4bec8', steelDark: '#6f7b88', stoveTop: '#3b3f47', burner: '#22252b',
+    ink: '#2a211c', paper: '#fff8ec', mint: '#3dbf8f', red: '#e24b3b', amber: '#f2a531', gold: '#ffd24a',
+  };
+  const FD = '"Baloo 2", "Trebuchet MS", system-ui, sans-serif';
+  const FB = 'Nunito, "Segoe UI", system-ui, sans-serif';
+  PP.colors = C;
+
+  function rr(ctx, x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+  }
+  function circle(ctx, x, y, r, fill, stroke, lw) {
+    ctx.beginPath(); ctx.arc(x, y, Math.max(0.1, r), 0, Math.PI * 2);
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw || 1; ctx.stroke(); }
+  }
+  function ellipse(ctx, x, y, rx, ry, fill) { ctx.beginPath(); ctx.ellipse(x, y, Math.max(0.1, rx), Math.max(0.1, ry), 0, 0, Math.PI * 2); ctx.fillStyle = fill; ctx.fill(); }
+
+  class Renderer {
+    constructor(canvas) {
+      this.cv = canvas; this.ctx = canvas.getContext('2d');
+      this.resize();
+      window.addEventListener('resize', () => this.resize());
+    }
+    resize() {
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      this.W = this.cv.clientWidth || window.innerWidth; this.H = this.cv.clientHeight || window.innerHeight;
+      this.cv.width = Math.round(this.W * dpr); this.cv.height = Math.round(this.H * dpr);
+      this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      this.dpr = dpr;
+    }
+    layout(k) {
+      const top = Math.max(96, Math.min(130, this.H * 0.16)), bottom = 58;
+      const availW = this.W - 32, availH = this.H - top - bottom;
+      this.T = Math.max(16, Math.floor(Math.min(availW / k.w, availH / (k.h + 0.9))));
+      this.d = this.T * 0.26; // altura visível dos balcões
+      this.ox = Math.round((this.W - this.T * k.w) / 2);
+      this.oy = Math.round(top + (availH - this.T * (k.h + 0.9)) / 2 + this.T * 0.75);
+      this.hudTop = top;
+    }
+    X(x) { return this.ox + x * this.T; }
+    Y(y) { return this.oy + y * this.T; }
+
+    draw(s, preview) {
+      const ctx = this.ctx, k = s.kitchen;
+      this.layout(k);
+      ctx.fillStyle = C.bg; ctx.fillRect(0, 0, this.W, this.H);
+      ctx.save();
+      if (s.shake > 0) ctx.translate((Math.random() - 0.5) * 6 * s.shake, (Math.random() - 0.5) * 6 * s.shake);
+      this.room(k);
+      const targets = new Map();
+      if (s.state === 'playing') for (const p of s.players) {
+        const t = PP.interaction.target(p, k);
+        if (t) { if (!targets.has(t)) targets.set(t, []); targets.get(t).push(p.look.body); }
+      }
+      const overlays = [];
+      const byRow = Array.from({ length: k.h }, () => []);
+      for (const p of s.players) byRow[Math.max(0, Math.min(k.h - 1, Math.floor(p.y)))].push(p);
+      for (let y = 0; y < k.h; y++) {
+        for (let x = 0; x < k.w; x++) {
+          const t = k.tiles[y][x];
+          if (t.type !== 'floor') this.tile(t, s, targets.get(t), overlays);
+        }
+        byRow[y].sort((a, b) => a.y - b.y).forEach((p) => this.player(p, s));
+      }
+      for (const o of overlays) o();
+      this.particles(s);
+      this.floaters(s);
+      ctx.restore();
+      if (!preview) this.hud(s);
+    }
+
+    room(k) {
+      const ctx = this.ctx, T = this.T;
+      const x0 = this.X(0), y0 = this.Y(0), w = k.w * T, h = k.h * T;
+      // Parede do fundo com azulejos.
+      ctx.fillStyle = C.wall; rr(ctx, x0 - T * 0.3, y0 - T * 0.95, w + T * 0.6, h + T * 1.25, T * 0.25); ctx.fill();
+      ctx.fillStyle = C.wallTile;
+      for (let i = 0; i < k.w * 2; i++) ctx.fillRect(x0 + i * T / 2 + 2, y0 - T * 0.85, T / 2 - 4, T * 0.22);
+      ctx.fillStyle = C.wallTrim; ctx.fillRect(x0 - T * 0.3, y0 - T * 0.5, w + T * 0.6, T * 0.08);
+      // Piso quadriculado.
+      for (let y = 0; y < k.h; y++) for (let x = 0; x < k.w; x++) {
+        ctx.fillStyle = (x + y) % 2 ? C.floorA : C.floorB;
+        ctx.fillRect(this.X(x), this.Y(y), T + 0.5, T + 0.5);
+      }
+    }
+
+    tile(t, s, hl, overlays) {
+      const ctx = this.ctx, T = this.T, d = this.d;
+      const x = this.X(t.x), y = this.Y(t.y) - d;
+      const cx = x + T / 2, cy = y + T / 2;
+      // Lateral e tampo.
+      ctx.fillStyle = t.type === 'pass' ? '#39434d' : C.front; ctx.fillRect(x, y + T, T, d);
+      ctx.fillStyle = C.frontDark; ctx.fillRect(x, y + T + d - 3, T, 3);
+      const topCol = { stove: C.steel, pass: '#4c5a67', sink: C.steel, trash: '#9aa3ad' }[t.type] || C.top;
+      ctx.fillStyle = topCol; ctx.fillRect(x, y, T, T);
+      ctx.fillStyle = 'rgba(0,0,0,0.12)'; ctx.fillRect(x, y + T - 2, T, 2);
+      if (topCol === C.top) { ctx.fillStyle = C.topEdge; ctx.fillRect(x, y + T * 0.48, T, 1); }
+
+      switch (t.type) {
+        case 'crate': {
+          ctx.fillStyle = '#a8662f'; rr(ctx, x + T * 0.1, y + T * 0.1, T * 0.8, T * 0.8, T * 0.08); ctx.fill();
+          ctx.fillStyle = '#c47e3d'; rr(ctx, x + T * 0.16, y + T * 0.16, T * 0.68, T * 0.68, T * 0.06); ctx.fill();
+          const pos = [[0.36, 0.38], [0.64, 0.4], [0.5, 0.63]];
+          for (const [px, py] of pos) this.ingredient({ type: t.ingredient, state: 'whole' }, x + T * px, y + T * py, T * 0.62);
+          break;
+        }
+        case 'board':
+          ctx.fillStyle = '#f4e6c8'; rr(ctx, x + T * 0.12, y + T * 0.16, T * 0.76, T * 0.66, T * 0.08); ctx.fill();
+          ctx.strokeStyle = '#d5bf93'; ctx.lineWidth = 2; ctx.stroke();
+          if (!t.item) this.knife(x + T * 0.3, y + T * 0.68, T);
+          break;
+        case 'stove': {
+          ctx.fillStyle = C.stoveTop; rr(ctx, x + T * 0.08, y + T * 0.08, T * 0.84, T * 0.84, T * 0.1); ctx.fill();
+          const on = t.item && t.item.kind === 'pot' && t.item.contents.length && !t.item.burnt;
+          circle(ctx, cx, cy, T * 0.3, C.burner);
+          circle(ctx, cx, cy, T * 0.24, null, on ? `rgba(255,${120 + Math.floor(Math.sin(s.elapsed * 12) * 30)},40,0.95)` : '#4a4e57', T * 0.05);
+          break;
+        }
+        case 'pass': {
+          ctx.fillStyle = '#2f3740'; ctx.fillRect(x + T * 0.08, y + T * 0.1, T * 0.84, T * 0.8);
+          ctx.save(); ctx.beginPath(); ctx.rect(x + T * 0.08, y + T * 0.1, T * 0.84, T * 0.8); ctx.clip();
+          ctx.strokeStyle = '#56636f'; ctx.lineWidth = 3;
+          const off = (s.elapsed * T * 0.6) % (T * 0.25);
+          for (let i = -1; i < 5; i++) { const lx = x + T * 0.08 + i * T * 0.25 + off; ctx.beginPath(); ctx.moveTo(lx, y + T * 0.1); ctx.lineTo(lx, y + T * 0.9); ctx.stroke(); }
+          ctx.restore();
+          ctx.fillStyle = C.gold;
+          ctx.beginPath(); ctx.moveTo(x + T * 0.35, y + T * 0.35); ctx.lineTo(x + T * 0.65, y + T * 0.5); ctx.lineTo(x + T * 0.35, y + T * 0.65); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = '#fff'; ctx.font = `800 ${Math.round(T * 0.17)}px ${FD}`; ctx.textAlign = 'center';
+          ctx.fillText('SERVIR', cx, y + T + d * 0.8);
+          break;
+        }
+        case 'return':
+          ctx.fillStyle = '#8b97a3'; rr(ctx, x + T * 0.12, y + T * 0.14, T * 0.76, T * 0.72, T * 0.08); ctx.fill();
+          if (t.dirty) this.plateStack(cx, cy, T, t.dirty, true);
+          else { ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 2; ctx.setLineDash([4, 4]); circle(ctx, cx, cy, T * 0.25, null, 'rgba(255,255,255,0.5)', 2); ctx.setLineDash([]); }
+          break;
+        case 'sink':
+          ctx.fillStyle = '#6a7785'; rr(ctx, x + T * 0.1, y + T * 0.14, T * 0.8, T * 0.7, T * 0.12); ctx.fill();
+          ctx.fillStyle = '#86c9ea'; rr(ctx, x + T * 0.15, y + T * 0.2, T * 0.7, T * 0.58, T * 0.1); ctx.fill();
+          ctx.fillStyle = '#d9dee4'; ctx.fillRect(cx - T * 0.04, y + T * 0.02, T * 0.08, T * 0.18);
+          if (t.dirty) this.plateStack(cx, cy + T * 0.02, T * 0.9, t.dirty, true);
+          if (t.dirty && t.wash > 0) overlays.push(() => this.bar(cx, y - T * 0.12, t.wash, '#6cc4ff'));
+          break;
+        case 'rack':
+          ctx.strokeStyle = '#8e9aa5'; ctx.lineWidth = 2;
+          for (let i = 0; i < 4; i++) { const lx = x + T * (0.2 + i * 0.2); ctx.beginPath(); ctx.moveTo(lx, y + T * 0.15); ctx.lineTo(lx, y + T * 0.85); ctx.stroke(); }
+          if (t.clean) this.plateStack(cx, cy, T, t.clean, false);
+          break;
+        case 'trash':
+          circle(ctx, cx, cy, T * 0.34, '#4b525b');
+          circle(ctx, cx, cy, T * 0.26, '#2c3137');
+          ctx.strokeStyle = '#7d8691'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(cx - T * 0.1, cy - T * 0.1); ctx.lineTo(cx + T * 0.1, cy + T * 0.1); ctx.moveTo(cx + T * 0.1, cy - T * 0.1); ctx.lineTo(cx - T * 0.1, cy + T * 0.1); ctx.stroke();
+          break;
+      }
+      if (t.item) this.item(t.item, cx, cy - T * 0.04, T, s, overlays, true);
+      if (hl) {
+        const pulse = 0.6 + Math.sin(s.elapsed * 8) * 0.25;
+        hl.forEach((col, i) => {
+          ctx.strokeStyle = col; ctx.globalAlpha = pulse; ctx.lineWidth = 3;
+          rr(ctx, x + 2 + i * 3, y + 2 + i * 3, T - 4 - i * 6, T - 4 - i * 6, T * 0.1); ctx.stroke();
+          ctx.globalAlpha = 1;
+        });
+        ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(x, y, T, T);
+      }
+    }
+
+    knife(x, y, T) {
+      const ctx = this.ctx;
+      ctx.save(); ctx.translate(x, y); ctx.rotate(-0.6);
+      ctx.fillStyle = '#5a3b26'; rr(ctx, 0, -T * 0.035, T * 0.14, T * 0.07, 2); ctx.fill();
+      ctx.fillStyle = '#d7dde3'; ctx.beginPath(); ctx.moveTo(T * 0.14, -T * 0.045); ctx.lineTo(T * 0.42, -T * 0.02); ctx.lineTo(T * 0.14, T * 0.045); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+
+    plateStack(cx, cy, T, n, dirty) {
+      const show = Math.min(n, 4);
+      for (let i = 0; i < show; i++) this.plate({ food: null }, cx, cy - i * T * 0.05, T, dirty);
+      if (n > 1) this.badge(cx + T * 0.28, cy - T * 0.28, String(n), '#2a211c', T * 0.13);
+    }
+    badge(x, y, text, bg, r) {
+      const ctx = this.ctx;
+      circle(ctx, x, y, r, bg, '#fff', 2);
+      ctx.fillStyle = '#fff'; ctx.font = `800 ${Math.round(r * 1.3)}px ${FD}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(text, x, y + r * 0.08); ctx.textBaseline = 'alphabetic';
+    }
+    bar(cx, y, frac, color) {
+      const ctx = this.ctx, T = this.T, w = T * 0.7, h = Math.max(6, T * 0.11);
+      ctx.fillStyle = 'rgba(20,24,30,0.85)'; rr(ctx, cx - w / 2 - 2, y - 2, w + 4, h + 4, h / 2 + 2); ctx.fill();
+      ctx.fillStyle = color; rr(ctx, cx - w / 2, y, Math.max(h, w * Math.min(1, frac)), h, h / 2); ctx.fill();
+    }
+    icon(kind, x, y, r) {
+      const ctx = this.ctx;
+      const bg = { ok: C.mint, warn: C.red, burnt: '#222' }[kind];
+      circle(ctx, x, y, r, bg, '#fff', 2);
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(2, r * 0.28); ctx.lineCap = 'round';
+      ctx.beginPath();
+      if (kind === 'ok') { ctx.moveTo(x - r * 0.45, y); ctx.lineTo(x - r * 0.1, y + r * 0.35); ctx.lineTo(x + r * 0.45, y - r * 0.35); }
+      else if (kind === 'warn') { ctx.moveTo(x, y - r * 0.5); ctx.lineTo(x, y + r * 0.1); ctx.moveTo(x, y + r * 0.45); ctx.lineTo(x, y + r * 0.46); }
+      else { ctx.moveTo(x - r * 0.4, y - r * 0.4); ctx.lineTo(x + r * 0.4, y + r * 0.4); ctx.moveTo(x + r * 0.4, y - r * 0.4); ctx.lineTo(x - r * 0.4, y + r * 0.4); }
+      ctx.stroke(); ctx.lineCap = 'butt';
+    }
+
+    // ---- itens ----
+    item(it, cx, cy, T, s, overlays, onTile) {
+      if (it.kind === 'ingredient') {
+        this.ingredient(it, cx, cy, T);
+        if (onTile && it.state === 'whole' && it.chop > 0) overlays.push(() => this.bar(cx, cy - T * 0.62, it.chop, '#ffd24a'));
+      } else if (it.kind === 'pot') this.pot(it, cx, cy, T, s, overlays);
+      else if (it.kind === 'plate') this.plate(it, cx, cy, T, false);
+      else if (it.kind === 'dirtyStack') this.plateStack(cx, cy, T, it.n, true);
+    }
+    ingredient(it, cx, cy, T) {
+      const ctx = this.ctx, def = PP.data.ingredients[it.type], r = T * 0.2;
+      if (it.state === 'whole') {
+        circle(ctx, cx, cy, r, def.color, def.dark, 2);
+        circle(ctx, cx - r * 0.35, cy - r * 0.35, r * 0.28, 'rgba(255,255,255,0.45)');
+        ctx.fillStyle = def.leaf;
+        ctx.beginPath(); ctx.ellipse(cx + r * 0.15, cy - r * 0.95, r * 0.45, r * 0.2, -0.4, 0, Math.PI * 2); ctx.fill();
+      } else {
+        const pts = [[-0.45, 0.1], [0.45, 0.05], [0, -0.35]];
+        for (const [dx, dy] of pts) {
+          const px = cx + dx * r * 1.3, py = cy + dy * r * 1.3;
+          ctx.beginPath(); ctx.arc(px, py, r * 0.55, Math.PI, 0); ctx.closePath();
+          ctx.fillStyle = def.color; ctx.fill(); ctx.strokeStyle = def.dark; ctx.lineWidth = 1.5; ctx.stroke();
+          ctx.beginPath(); ctx.arc(px, py - 1, r * 0.32, Math.PI, 0); ctx.closePath(); ctx.fillStyle = 'rgba(255,240,220,0.7)'; ctx.fill();
+        }
+      }
+    }
+    soupColor(list) {
+      let r = 0, g = 0, b = 0;
+      for (const i of list) { const c = PP.data.ingredients[i].color; r += parseInt(c.slice(1, 3), 16); g += parseInt(c.slice(3, 5), 16); b += parseInt(c.slice(5, 7), 16); }
+      const n = list.length || 1;
+      return `rgb(${Math.round(r / n * 0.88)},${Math.round(g / n * 0.8)},${Math.round(b / n * 0.75)})`;
+    }
+    pot(p, cx, cy, T, s, overlays) {
+      const ctx = this.ctx, I = PP.items, st = I.potState(p);
+      const rx = T * 0.32, ry = T * 0.27;
+      ctx.fillStyle = '#59636e'; rr(ctx, cx - rx - T * 0.13, cy - T * 0.04, T * 0.14, T * 0.08, 3); ctx.fill();
+      rr(ctx, cx + rx - 1, cy - T * 0.04, T * 0.14, T * 0.08, 3); ctx.fill();
+      ellipse(ctx, cx, cy + T * 0.05, rx, ry, '#6f7b88');
+      ellipse(ctx, cx, cy, rx, ry, '#cdd5dd');
+      ellipse(ctx, cx, cy, rx * 0.84, ry * 0.8, st === 'empty' ? '#47505a' : st === 'burnt' ? '#211b19' : this.soupColor(p.contents));
+      if (st === 'cooking' || st === 'waiting') {
+        for (let i = 0; i < p.contents.length; i++) {
+          const a = s.elapsed * 1.5 + i * 2.1;
+          circle(ctx, cx + Math.cos(a) * rx * 0.4, cy + Math.sin(a) * ry * 0.35, T * 0.05, 'rgba(255,255,255,0.35)');
+        }
+      }
+      if (st !== 'empty') {
+        overlays.push(() => {
+          const top = cy - T * 0.62;
+          const cap = PP.data.cooking.pot.capacity;
+          // Pontos mostram quantos ingredientes já estão na panela.
+          for (let i = 0; i < cap; i++) {
+            const has = i < p.contents.length;
+            circle(this.ctx, cx - T * 0.18 + i * T * 0.18, top - T * 0.16, T * 0.065, has ? PP.data.ingredients[p.contents[i]].color : 'rgba(255,255,255,0.35)', '#1f242b', 1.5);
+          }
+          if (st === 'cooking') this.bar(cx, top, p.cook / I.potRequired(p), '#5fe0a8');
+          else if (st === 'waiting') this.bar(cx, top, p.contents.length / PP.data.cooking.pot.capacity, '#5fe0a8');
+          else if (st === 'ready') this.icon('ok', cx, top + T * 0.04, T * 0.15);
+          else if (st === 'overcooking') {
+            const left = (p.cook - I.potRequired(p) - PP.data.cooking.pot.warnAfter) / (PP.data.cooking.pot.burnAfter - PP.data.cooking.pot.warnAfter);
+            if (Math.floor(s.elapsed * 6) % 2) this.icon('warn', cx, top - T * 0.02, T * 0.16);
+            this.bar(cx, top + T * 0.18, 1 - left, '#ff7a4a');
+          } else if (st === 'burnt') this.icon('burnt', cx, top + T * 0.04, T * 0.15);
+        });
+      }
+    }
+    plate(it, cx, cy, T, dirty) {
+      const ctx = this.ctx;
+      ellipse(ctx, cx, cy + T * 0.03, T * 0.3, T * 0.24, '#b9c3cc');
+      ellipse(ctx, cx, cy, T * 0.3, T * 0.24, dirty ? '#e6e0d2' : '#ffffff');
+      ellipse(ctx, cx, cy, T * 0.2, T * 0.16, dirty ? '#d9d0bd' : '#eef2f5');
+      if (dirty) { circle(ctx, cx - T * 0.08, cy - T * 0.03, T * 0.05, '#a68c63'); circle(ctx, cx + T * 0.1, cy + T * 0.05, T * 0.04, '#b39a6d'); }
+      if (it.food) {
+        const col = it.food.burnt ? '#211b19' : this.soupColor(it.food.ingredients);
+        ellipse(ctx, cx, cy - T * 0.01, T * 0.17, T * 0.13, col);
+        circle(ctx, cx - T * 0.05, cy - T * 0.04, T * 0.03, 'rgba(255,255,255,0.5)');
+        ctx.fillStyle = '#3f9b4a'; ctx.beginPath(); ctx.ellipse(cx + T * 0.06, cy - T * 0.03, T * 0.04, T * 0.02, 0.5, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    // ---- cozinheiros ----
+    player(p, s) {
+      const ctx = this.ctx, T = this.T, L = p.look;
+      const cx = this.X(p.x), cy = this.Y(p.y);
+      const bob = p.moving ? Math.abs(Math.sin(p.walkT * Math.PI)) * T * 0.06 : Math.sin(s.elapsed * 2.4 + p.index) * T * 0.012;
+      ellipse(ctx, cx, cy + T * 0.16, T * 0.3, T * 0.12, 'rgba(40,25,15,0.22)');
+      const behind = p.fy < -0.35;
+      const hx = cx + p.fx * T * 0.3, hy = cy - T * 0.2 + p.fy * T * 0.12 - bob;
+      if (p.held && behind) this.item(p.held, hx, hy, T * 0.85, s, [], false);
+      // pés
+      const step = p.moving ? Math.sin(p.walkT * Math.PI) * T * 0.06 : 0;
+      ellipse(ctx, cx - T * 0.11, cy + T * 0.12 + step, T * 0.08, T * 0.05, '#3a2a22');
+      ellipse(ctx, cx + T * 0.11, cy + T * 0.12 - step, T * 0.08, T * 0.05, '#3a2a22');
+      // corpo
+      const by = cy - T * 0.1 - bob;
+      ellipse(ctx, cx, by, T * 0.26, T * 0.24, L.body);
+      ellipse(ctx, cx + p.fx * T * 0.05, by + T * 0.03 + Math.max(0, p.fy) * T * 0.02, T * 0.15, T * 0.16, behind ? L.body : L.apron);
+      // cabeça
+      const hdx = cx + p.fx * T * 0.04, hdy = by - T * 0.3;
+      circle(ctx, hdx, hdy, T * 0.19, L.skin);
+      if (behind) { ctx.fillStyle = L.hair; ctx.beginPath(); ctx.arc(hdx, hdy + T * 0.02, T * 0.17, 0, Math.PI); ctx.fill(); }
+      else {
+        const ex = p.fx * T * 0.07, ey = Math.max(-0.2, p.fy) * T * 0.04;
+        circle(ctx, hdx - T * 0.065 + ex, hdy + ey, T * 0.028, '#241812');
+        circle(ctx, hdx + T * 0.065 + ex, hdy + ey, T * 0.028, '#241812');
+        if (p.working) { ctx.strokeStyle = '#241812'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(hdx + ex, hdy + ey + T * 0.05, T * 0.04, 0.2, Math.PI - 0.2); ctx.stroke(); }
+      }
+      // chapéu de cozinheiro
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(hdx - T * 0.14, hdy - T * 0.2, T * 0.28, T * 0.1);
+      circle(ctx, hdx - T * 0.09, hdy - T * 0.26, T * 0.1, '#fff'); circle(ctx, hdx + T * 0.09, hdy - T * 0.26, T * 0.1, '#fff'); circle(ctx, hdx, hdy - T * 0.32, T * 0.12, '#fff');
+      ctx.fillStyle = L.body; ctx.fillRect(hdx - T * 0.14, hdy - T * 0.13, T * 0.28, T * 0.03);
+      // braços / ação
+      if (p.working === 'chop') {
+        const a = Math.sin(s.elapsed * 28) * 0.6;
+        ctx.save(); ctx.translate(hx, hy - T * 0.05); ctx.rotate(a - 0.3);
+        ctx.fillStyle = '#d7dde3'; ctx.fillRect(0, -T * 0.03, T * 0.26, T * 0.06);
+        ctx.fillStyle = '#5a3b26'; ctx.fillRect(-T * 0.08, -T * 0.03, T * 0.09, T * 0.06);
+        ctx.restore();
+      } else if (p.working === 'wash') {
+        const a = Math.sin(s.elapsed * 14) * T * 0.06;
+        circle(ctx, hx + a, hy, T * 0.06, L.skin); circle(ctx, hx - a, hy + T * 0.02, T * 0.06, L.skin);
+      } else if (p.held && !behind) {
+        circle(ctx, hx - T * 0.13, hy + T * 0.03, T * 0.055, L.skin); circle(ctx, hx + T * 0.13, hy + T * 0.03, T * 0.055, L.skin);
+      }
+      if (p.held && !behind) this.item(p.held, hx, hy, T * 0.85, s, [], false);
+      if (s.players.length > 1) {
+        ctx.font = `800 ${Math.round(T * 0.2)}px ${FD}`; ctx.textAlign = 'center';
+        const ty = hdy - T * 0.48;
+        ctx.fillStyle = L.body; rr(ctx, cx - T * 0.17, ty - T * 0.17, T * 0.34, T * 0.22, T * 0.08); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.fillText('P' + (p.index + 1), cx, ty);
+      }
+    }
+
+    particles(s) {
+      const ctx = this.ctx, T = this.T;
+      for (const f of s.fx) {
+        const a = Math.max(0, f.life / f.max);
+        ctx.globalAlpha = f.kind === 'smoke' ? a * 0.8 : Math.min(1, a * 1.5);
+        circle(ctx, this.X(f.x), this.Y(f.y) - this.d, f.size * T, f.color);
+      }
+      ctx.globalAlpha = 1;
+    }
+    floaters(s) {
+      const ctx = this.ctx, T = this.T;
+      ctx.textAlign = 'center';
+      for (const f of s.floaters) {
+        const a = Math.min(1, f.life / 0.4);
+        ctx.globalAlpha = a;
+        ctx.font = `800 ${Math.round(T * 0.26 * f.scale)}px ${FD}`;
+        ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(25,20,18,0.85)';
+        const x = this.X(f.x), y = this.Y(f.y) - this.d;
+        ctx.strokeText(f.text, x, y); ctx.fillStyle = f.color; ctx.fillText(f.text, x, y);
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    // ---- HUD ----
+    hud(s) {
+      const ctx = this.ctx, W = this.W, H = this.H;
+      const pad = 14;
+      // Pedidos
+      const max = s.def.orders.max;
+      const timerW = 118;
+      const cw = Math.max(92, Math.min(168, (W - timerW - pad * 3 - (max - 1) * 10) / max));
+      const ch = Math.min(this.hudTop - 22, 104);
+      s.orders.list.forEach((o, i) => this.orderCard(o, pad + i * (cw + 10), 10, cw, ch, s, i));
+      // Timer
+      const tl = Math.max(0, s.timeLeft);
+      const mm = Math.floor(Math.ceil(tl) / 60), ss = Math.ceil(tl) % 60;
+      const low = tl <= 30 && s.state === 'playing';
+      const tx = W - pad - timerW;
+      ctx.fillStyle = low && Math.floor(s.elapsed * 2) % 2 ? '#b8382c' : '#14202b';
+      rr(ctx, tx, 10, timerW, 58, 14); ctx.fill();
+      ctx.fillStyle = '#9fb3c6'; ctx.font = `700 12px ${FB}`; ctx.textAlign = 'center'; ctx.fillText('TEMPO', tx + timerW / 2, 27);
+      ctx.fillStyle = '#fff'; ctx.font = `800 30px ${FD}`; ctx.fillText(mm + ':' + String(ss).padStart(2, '0'), tx + timerW / 2, 59);
+      // Placar
+      ctx.font = `800 24px ${FD}`;
+      const scoreW = Math.max(40, ctx.measureText(String(s.score)).width);
+      ctx.font = `700 12px ${FB}`;
+      const statTxt = `${s.stats.delivered} entregues · ${s.stats.failed} perdidos`;
+      const panelW = 42 + scoreW + 14 + ctx.measureText(statTxt).width + 16;
+      ctx.fillStyle = '#14202b'; rr(ctx, pad, H - 50, panelW, 40, 12); ctx.fill();
+      circle(ctx, pad + 22, H - 30, 11, C.gold, '#b8860b', 2);
+      ctx.fillStyle = '#7a5a00'; ctx.font = `800 13px ${FD}`; ctx.textAlign = 'center'; ctx.fillText('$', pad + 22, H - 25);
+      ctx.fillStyle = '#fff'; ctx.font = `800 24px ${FD}`; ctx.textAlign = 'left'; ctx.fillText(String(s.score), pad + 42, H - 21);
+      ctx.fillStyle = '#9fb3c6'; ctx.font = `700 12px ${FB}`;
+      ctx.fillText(statTxt, pad + 42 + scoreW + 14, H - 25);
+      if (s.orders.combo >= 2) {
+        const cx0 = pad + panelW + 10;
+        ctx.fillStyle = C.amber; rr(ctx, cx0, H - 50, 104, 40, 12); ctx.fill();
+        ctx.fillStyle = '#2a1a00'; ctx.font = `800 20px ${FD}`; ctx.textAlign = 'center'; ctx.fillText('Combo x' + s.orders.combo, cx0 + 52, H - 23);
+      }
+      // Faixas de aviso
+      s.banners.forEach((b, i) => {
+        const a = Math.min(1, b.life / 0.4);
+        ctx.globalAlpha = a; ctx.font = `800 22px ${FD}`; ctx.textAlign = 'center';
+        const y = this.hudTop + 22 + i * 28;
+        ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(20,24,30,0.9)'; ctx.strokeText(b.text, W / 2, y);
+        ctx.fillStyle = b.color; ctx.fillText(b.text, W / 2, y);
+      });
+      ctx.globalAlpha = 1;
+      // Dica de controles
+      if (W > 760) {
+        ctx.fillStyle = 'rgba(200,215,230,0.75)'; ctx.font = `600 12px ${FB}`; ctx.textAlign = 'right';
+        const hint = s.players.length === 1 ? 'Espaço pegar/soltar  ·  E segurar p/ cortar e lavar  ·  Shift correr  ·  Esc pausa'
+          : 'P1: WASD · Espaço · E · Shift      P2: Setas · K · L · J      Esc pausa';
+        ctx.fillText(hint, W - pad, H - 25);
+      }
+      // Contagem
+      if (s.state === 'countdown') {
+        const c = Math.ceil(s.countdown);
+        const txt = c >= 3 ? 'Preparar...' : String(c);
+        ctx.font = `800 ${Math.round(Math.min(W, H) * 0.12)}px ${FD}`; ctx.textAlign = 'center';
+        ctx.lineWidth = 10; ctx.strokeStyle = 'rgba(20,24,30,0.9)'; ctx.strokeText(txt, W / 2, H / 2);
+        ctx.fillStyle = '#fff'; ctx.fillText(txt, W / 2, H / 2);
+      }
+      if (s.state === 'ended') {
+        ctx.font = `800 ${Math.round(Math.min(W, H) * 0.12)}px ${FD}`; ctx.textAlign = 'center';
+        ctx.lineWidth = 10; ctx.strokeStyle = 'rgba(20,24,30,0.9)'; ctx.strokeText('Tempo!', W / 2, H / 2);
+        ctx.fillStyle = C.gold; ctx.fillText('Tempo!', W / 2, H / 2);
+      }
+    }
+    orderCard(o, x, y, w, h, s, i) {
+      const ctx = this.ctx, frac = Math.max(0, o.left / o.total);
+      const urgent = frac < 0.25;
+      const shake = urgent ? Math.sin(s.elapsed * 30) * 1.5 : 0;
+      const born = Math.min(1, (s.elapsed - o.born) / 0.25);
+      ctx.save(); ctx.translate(x + shake, y - (1 - born) * 40); ctx.globalAlpha = born;
+      ctx.fillStyle = 'rgba(0,0,0,0.25)'; rr(ctx, 2, 4, w, h, 12); ctx.fill();
+      ctx.fillStyle = C.paper; rr(ctx, 0, 0, w, h, 12); ctx.fill();
+      if (i === 0) { ctx.strokeStyle = C.gold; ctx.lineWidth = 3; rr(ctx, 1.5, 1.5, w - 3, h - 3, 11); ctx.stroke(); }
+      const r = PP.data.recipes[o.recipe];
+      ctx.fillStyle = C.ink; ctx.font = `800 ${w < 120 ? 12 : 14}px ${FD}`; ctx.textAlign = 'left';
+      ctx.fillText(r.name, 10, 19, w - 20);
+      // prato da receita
+      const T0 = this.T; this.T = Math.min(h * 0.55, 56);
+      const bowlY = h * 0.47;
+      this.plate({ food: { ingredients: PP.recipes.list(o.recipe), burnt: false } }, w * 0.27, bowlY, this.T, false);
+      // ingredientes
+      const list = PP.recipes.list(o.recipe);
+      const gx = w * 0.52, gap = Math.min(20, (w * 0.46) / list.length);
+      list.forEach((ing, k) => this.ingredient({ type: ing, state: 'chopped' }, gx + k * gap + gap / 2, bowlY + 2, gap * 1.6));
+      this.T = T0;
+      // tempo restante
+      const col = frac > 0.5 ? '#3dbf8f' : frac > 0.25 ? '#f2a531' : '#e24b3b';
+      ctx.fillStyle = '#e5dccb'; rr(ctx, 8, h - 16, w - 16, 9, 4.5); ctx.fill();
+      ctx.fillStyle = col; rr(ctx, 8, h - 16, Math.max(9, (w - 16) * frac), 9, 4.5); ctx.fill();
+      ctx.restore();
+    }
+  }
+  PP.Renderer = Renderer;
+})();
+</script>
+<script>/* src/ui/screens.js */
+// UIManager: menu, pausa e resultado (DOM sobre o canvas).
+(function () {
+  const PP = (window.PP = window.PP || {});
+  const $ = (id) => document.getElementById(id);
+  const CONTROLS = {
+    solo: [['Mover', 'WASD ou setas'], ['Pegar / soltar / entregar', 'Espaço'], ['Cortar e lavar (segurar)', 'E'], ['Correr', 'Shift'], ['Pausa', 'Esc']],
+    p1: [['Mover', 'WASD'], ['Pegar / soltar', 'Espaço'], ['Cortar / lavar', 'E'], ['Correr', 'Shift esq.']],
+    p2: [['Mover', 'Setas'], ['Pegar / soltar', 'K'], ['Cortar / lavar', 'L'], ['Correr', 'J']],
+    pad: [['Mover', 'Analógico ou direcional'], ['Pegar / soltar', 'A'], ['Cortar / lavar', 'X'], ['Correr', 'B'], ['Pausa', 'Start']],
+  };
+  const table = (rows) => '<table>' + rows.map(([a, b]) => `<tr><td>${a}</td><td><kbd>${b}</kbd></td></tr>`).join('') + '</table>';
+
+  const UI = (PP.UI = {
+    init(app) {
+      this.app = app;
+      this.players = 1;
+      document.querySelectorAll('[data-players]').forEach((b) => b.addEventListener('click', () => this.setPlayers(+b.dataset.players)));
+      $('btn-start').addEventListener('click', () => this.start());
+      $('btn-resume').addEventListener('click', () => app.setPaused(false));
+      $('btn-restart').addEventListener('click', () => this.start());
+      $('btn-quit').addEventListener('click', () => this.menu());
+      $('btn-again').addEventListener('click', () => this.start());
+      $('btn-menu').addEventListener('click', () => this.menu());
+      $('btn-sound').addEventListener('click', () => {
+        const on = !app.audio.enabled; app.audio.enabled = on;
+        PP.save.data.settings.sound = on; PP.save.store();
+        $('btn-sound').textContent = on ? 'Som: ligado' : 'Som: desligado';
+      });
+      app.audio.enabled = PP.save.data.settings.sound !== false;
+      $('btn-sound').textContent = app.audio.enabled ? 'Som: ligado' : 'Som: desligado';
+      window.addEventListener('keydown', (e) => {
+        if (!$('results').hidden && this.resultsReady && e.code === 'KeyR') this.start();
+      });
+      this.setPlayers(1);
+      this.menu();
+    },
+    show(id) { ['menu', 'pause', 'results'].forEach((s) => ($(s).hidden = s !== id)); },
+    setPlayers(n) {
+      this.players = n;
+      document.querySelectorAll('[data-players]').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.players === n)));
+      const pads = this.app.input.padsConnected();
+      let html = '';
+      if (n === 1) html = `<div><h4>Teclado</h4>${table(CONTROLS.solo)}</div><div><h4>Gamepad</h4>${table(CONTROLS.pad)}</div>`;
+      else {
+        html = `<div><h4>P1 · teclado</h4>${table(CONTROLS.p1)}</div><div><h4>P2 · teclado</h4>${table(CONTROLS.p2)}</div>`;
+        html += `<div><h4>Gamepads</h4>${table(CONTROLS.pad)}<p class="note">O gamepad 1 controla o P1, o 2 o P2, e assim por diante.${n > 2 ? ` P3 e P4 precisam de gamepad.` : ''}</p></div>`;
+      }
+      $('controls').innerHTML = html;
+      const need = Math.max(0, n - 2);
+      $('pad-warning').hidden = !(need > 0 && pads < n);
+      $('pad-warning').textContent = `Conecte ${n} gamepads para ${n} jogadores (conectados agora: ${pads}). Aperte um botão no gamepad para ele aparecer.`;
+      this.updateRecord();
+    },
+    updateRecord() {
+      const def = PP.data.levels[this.app.levelIndex];
+      const rec = PP.save.record(def.id, this.players);
+      const th = def.stars[this.players];
+      $('level-record').textContent = rec.best ? `Recorde: ${rec.best} pts · ${'★'.repeat(rec.stars)}${'☆'.repeat(3 - rec.stars)}` : 'Sem recorde ainda';
+      $('level-goals').textContent = `Metas (${this.players} ${this.players > 1 ? 'jogadores' : 'jogador'}): ★ ${th[0]}  ·  ★★ ${th[1]}  ·  ★★★ ${th[2]}`;
+    },
+    menu() {
+      this.app.toMenu();
+      this.show('menu');
+      this.setPlayers(this.players);
+      $('btn-start').focus();
+    },
+    start() {
+      this.show(null);
+      document.activeElement && document.activeElement.blur();
+      this.app.start(this.app.levelIndex, this.players);
+    },
+    showPause(on) { this.show(on ? 'pause' : null); if (on) $('btn-resume').focus(); },
+    showResults(r) {
+      setTimeout(() => {
+        const save = PP.save.submit(r.level.id, r.players, r.score, r.stars);
+        $('res-level').textContent = `${r.level.id} · ${r.level.name}`;
+        $('res-score').textContent = r.score;
+        $('res-delivered').textContent = r.stats.delivered;
+        $('res-failed').textContent = r.stats.failed;
+        $('res-tips').textContent = r.stats.tips;
+        $('res-combo').textContent = 'x' + r.stats.maxCombo;
+        $('res-burnt').textContent = r.stats.burnt;
+        $('res-record').textContent = save.isRecord ? 'Novo recorde!' : `Recorde: ${Math.max(save.previous, r.score)} pts`;
+        $('res-record').classList.toggle('new', save.isRecord);
+        $('res-title').textContent = r.stars === 3 ? 'Serviço impecável!' : r.stars > 0 ? 'Turno concluído!' : 'Cozinha em apuros';
+        const stars = document.querySelectorAll('#res-stars .star');
+        stars.forEach((el, i) => {
+          el.classList.remove('on');
+          el.querySelector('small').textContent = r.thresholds[i];
+          if (i < r.stars) setTimeout(() => { el.classList.add('on'); this.app.audio.play('star'); }, 350 + i * 380);
+        });
+        this.resultsReady = false;
+        $('btn-again').disabled = $('btn-menu').disabled = true;
+        this.show('results');
+        // Evita que um aperto atrasado de Espaço pule a tela de resultado.
+        setTimeout(() => { this.resultsReady = true; $('btn-again').disabled = $('btn-menu').disabled = false; $('btn-again').focus(); }, 900);
+      }, this.app.test ? 0 : 1400);
+    },
+  });
+})();
+</script>
+<script>/* src/main.js */
+// Inicialização e laço principal (passo fixo de 1/60 s).
+(function () {
+  const PP = window.PP;
+  const params = new URLSearchParams(location.search);
+  const app = (PP.app = {
+    test: params.has('test'),
+    input: new PP.Input(),
+    audio: new PP.Audio(),
+    levelIndex: 0,
+    session: null,
+    preview: true,
+  });
+  PP.save.load();
+  app.renderer = new PP.Renderer(document.getElementById('game'));
+
+  app.makeSession = (levelIndex, players, seed) => new PP.Session({
+    def: PP.data.levels[levelIndex], players, input: app.input, audio: app.audio,
+    seed: seed != null ? seed : (Date.now() & 0xffffff),
+    onEnd: (r) => { app.input.capture = false; PP.UI.showResults(r); },
+  });
+  app.start = (levelIndex, players, seed) => {
+    app.audio.unlock();
+    app.session = app.makeSession(levelIndex, players, seed);
+    app.preview = false;
+    app.input.capture = true;
+  };
+  app.toMenu = () => {
+    app.session = app.makeSession(app.levelIndex, 2, 1);
+    app.preview = true;
+    app.input.capture = false;
+  };
+  app.setPaused = (on) => {
+    const s = app.session;
+    if (!s || app.preview || s.state === 'ended') return;
+    s.paused = on; app.input.capture = !on;
+    PP.UI.showPause(on);
+  };
+  app.step = (dt) => {
+    app.input.beginFrame();
+    const s = app.session;
+    if (s && !app.preview) {
+      if (app.input.pausePressed() && s.state !== 'ended') app.setPaused(!s.paused);
+      s.update(dt);
+    } else if (s) s.updateFx(dt);
+    app.input.endFrame();
+  };
+  app.render = () => { if (app.session) app.renderer.draw(app.session, app.preview); };
+  // Usado pelos testes automatizados: avança o jogo em passos fixos.
+  app.advance = (sec) => { const n = Math.round(sec * 60); for (let i = 0; i < n; i++) app.step(1 / 60); app.render(); };
+
+  document.addEventListener('visibilitychange', () => { if (document.hidden) app.setPaused(true); });
+  window.addEventListener('blur', () => { if (!app.test) app.setPaused(true); });
+
+  PP.UI.init(app);
+  if (!app.test) {
+    const STEP = 1 / 60;
+    let last = performance.now(), acc = 0;
+    const loop = (now) => {
+      acc += Math.min(0.1, (now - last) / 1000); last = now;
+      let n = 0;
+      while (acc >= STEP && n < 6) { app.step(STEP); acc -= STEP; n++; }
+      app.render();
+      requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
+  } else app.render();
+})();
+</script>
+<!-- /scripts -->
