@@ -24,7 +24,7 @@
     position: fixed; top: 0; right: 0; bottom: 0; left: 0; display: flex; overflow-y: auto;
     padding: 16px;
     padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
-    background: rgba(18, 26, 34, 0.62); backdrop-filter: blur(3px);
+    background: rgba(18, 26, 34, 0.72);
   }
   .card {
     background: var(--panel); border-radius: 22px; padding: 28px 30px; padding: 28px clamp(18px, 4vw, 34px);
@@ -7529,7 +7529,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
       window.addEventListener("resize", () => this.resize());
     }
     resize() {
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const dpr = PP.isTV ? 1 : Math.min(2, window.devicePixelRatio || 1);
       this.W = this.cv.clientWidth || window.innerWidth;
       this.H = this.cv.clientHeight || window.innerHeight;
       this.cv.width = Math.round(this.W * dpr);
@@ -9105,6 +9105,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
 (function() {
   const PP = window.PP;
   const params = new URLSearchParams(location.search);
+  PP.isTV = /SMART-TV|SmartTV|Tizen|Web0S|WebOS|NetCast|BRAVIA|HbbTV|AFT|CrKey|GoogleTV|Android TV|\bTV\b/i.test(navigator.userAgent);
   const app = PP.app = {
     test: params.has("test"),
     input: new PP.Input(),
@@ -9179,6 +9180,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
   if (!app.test) {
     const STEP = 1 / 60;
     let last = performance.now(), acc = 0;
+    let lastDraw = 0;
     const loop = (now) => {
       acc += Math.min(0.1, (now - last) / 1e3);
       last = now;
@@ -9188,7 +9190,11 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
         acc -= STEP;
         n++;
       }
-      app.render();
+      const s = app.session, idle = !s || app.preview || s.paused || s.state === "ended";
+      if (!idle || now - lastDraw > 500) {
+        app.render();
+        lastDraw = now;
+      }
       requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);

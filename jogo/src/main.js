@@ -2,6 +2,7 @@
 (function () {
   const PP = window.PP;
   const params = new URLSearchParams(location.search);
+  PP.isTV = /SMART-TV|SmartTV|Tizen|Web0S|WebOS|NetCast|BRAVIA|HbbTV|AFT|CrKey|GoogleTV|Android TV|\bTV\b/i.test(navigator.userAgent);
   const app = (PP.app = {
     test: params.has('test'),
     input: new PP.Input(),
@@ -62,11 +63,14 @@
   if (!app.test) {
     const STEP = 1 / 60;
     let last = performance.now(), acc = 0;
+    let lastDraw = 0;
     const loop = (now) => {
       acc += Math.min(0.1, (now - last) / 1000); last = now;
       let n = 0;
       while (acc >= STEP && n < 6) { app.step(STEP); acc -= STEP; n++; }
-      app.render();
+      // Com menu, pausa ou resultado na frente, a cozinha quase não muda: desenha ~2x por segundo.
+      const s = app.session, idle = !s || app.preview || s.paused || s.state === 'ended';
+      if (!idle || now - lastDraw > 500) { app.render(); lastDraw = now; }
       requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);

@@ -32,7 +32,8 @@
       window.addEventListener('resize', () => this.resize());
     }
     resize() {
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      // TVs têm processador fraco: desenha em resolução normal para não travar o cursor.
+      const dpr = PP.isTV ? 1 : Math.min(2, window.devicePixelRatio || 1);
       this.W = this.cv.clientWidth || window.innerWidth; this.H = this.cv.clientHeight || window.innerHeight;
       this.cv.width = Math.round(this.W * dpr); this.cv.height = Math.round(this.H * dpr);
       this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
