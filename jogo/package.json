@@ -8,6 +8,7 @@
     "test:webrtc": "node tests/tv-webrtc.test.js"
   },
   "devDependencies": {
+    "esbuild": "^0.24.2",
     "peer": "1.0.2"
   }
 }

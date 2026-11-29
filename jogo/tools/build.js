@@ -6,9 +6,12 @@ const fs = require('fs');
 const path = require('path');
 const root = path.join(__dirname, '..');
 const out = path.join(root, 'dist');
+// Converte para uma sintaxe que navegadores de TV antigos entendem (Chromium 51+).
+const esbuild = (() => { try { return require('esbuild'); } catch (e) { console.warn('esbuild ausente: sem conversão para TVs antigas'); return null; } })();
+const legacy = (code, src) => esbuild ? esbuild.transformSync(code, { loader: 'js', target: 'chrome51', legalComments: 'inline' }).code : code;
 const inline = (html, skip = []) => html.replace(/<script src="([^"]+)"><\/script>\n?/g, (_, src) => {
   if (skip.includes(src)) return '';
-  const code = fs.readFileSync(path.join(root, src), 'utf8');
+  const code = legacy(fs.readFileSync(path.join(root, src), 'utf8'), src);
   if (code.includes('</script')) throw new Error('script contém </script: ' + src);
   return `<script>/* ${src} */\n${code}</script>\n`;
 });

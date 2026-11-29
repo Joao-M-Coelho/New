@@ -15,6 +15,7 @@
     --display: "Baloo 2", "Trebuchet MS", system-ui, sans-serif;
     --body: Nunito, "Segoe UI", system-ui, sans-serif;
     /* unidade dos botões: cabe na altura em paisagem e na largura em pé */
+    --u: 1vmin;
     --u: min(1vmin, 0.8vw);
   }
   [hidden] { display: none !important; }
@@ -25,7 +26,7 @@
     color: #fff; font-family: var(--body); overflow: hidden;
     touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
   }
-  .app { position: fixed; inset: 0; display: grid; grid-template-rows: auto 1fr;
+  .app { position: fixed; top: 0; right: 0; bottom: 0; left: 0; display: grid; grid-template-rows: auto 1fr;
     padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
 
   /* cabeçalho compacto */
@@ -78,8 +79,8 @@
   @media (orientation: portrait) { .rotate { display: block; } .cluster { bottom: 22px; } }
 
   /* menus sobre o controle */
-  .overlay { position: absolute; inset: 0; background: rgba(15,22,30,.94); display: grid; place-items: center; padding: 16px; z-index: 5; overflow-y: auto; }
-  .card { box-sizing: border-box; background: var(--panel); color: var(--ink); border-radius: 22px; padding: 20px; width: min(440px, 100%); display: grid; gap: 12px; text-align: center; box-shadow: 0 6px 0 #c9b391; }
+  .overlay { position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: rgba(15,22,30,.94); display: grid; place-items: center; padding: 16px; z-index: 5; overflow-y: auto; }
+  .card { box-sizing: border-box; background: var(--panel); color: var(--ink); border-radius: 22px; padding: 20px; width: 100%; max-width: 440px; display: grid; gap: 12px; text-align: center; box-shadow: 0 6px 0 #c9b391; }
   .card h2 { font: 800 26px var(--display); margin: 0; line-height: 1.1; text-wrap: balance; }
   .card p { margin: 0; font-weight: 700; color: #6d5f52; line-height: 1.45; }
   .card .stack { display: grid; gap: 10px; }
@@ -129,6 +130,7 @@
     </div>
   </main>
 </div>
+<script src="src/core/compat.js"></script>
 <script src="vendor/peerjs.min.js"></script>
 <script src="src/data/characters.js"></script>
 <script src="src/net/transport.js"></script>

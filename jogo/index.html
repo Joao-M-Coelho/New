@@ -19,20 +19,21 @@
   [hidden] { display: none !important; }
   html, body { height: 100%; margin: 0; }
   body { background: var(--bg); color: var(--ink); font-family: var(--body); overflow: hidden; }
-  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #game { position: fixed; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; display: block; }
   .screen {
-    position: fixed; inset: 0; display: flex; overflow-y: auto;
+    position: fixed; top: 0; right: 0; bottom: 0; left: 0; display: flex; overflow-y: auto;
+    padding: 16px;
     padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
     background: rgba(18, 26, 34, 0.62); backdrop-filter: blur(3px);
   }
   .card {
-    background: var(--panel); border-radius: 22px; padding: 28px clamp(18px, 4vw, 34px);
-    width: min(720px, 100%); margin: auto; box-shadow: 0 6px 0 #c9b391, 0 24px 60px rgba(0,0,0,.45);
+    background: var(--panel); border-radius: 22px; padding: 28px 30px; padding: 28px clamp(18px, 4vw, 34px);
+    width: 100%; max-width: 720px; margin: auto; box-sizing: border-box; box-shadow: 0 6px 0 #c9b391, 0 24px 60px rgba(0,0,0,.45);
     display: grid; gap: 18px;
   }
-  .card.small { width: min(420px, 100%); text-align: center; }
+  .card.small { max-width: 420px; text-align: center; }
   h1, h2, h3, h4 { font-family: var(--display); margin: 0; line-height: 1.05; text-wrap: balance; }
-  h1 { font-size: clamp(40px, 8vw, 64px); color: var(--tomato); letter-spacing: -0.5px; }
+  h1 { font-size: 56px; font-size: clamp(40px, 8vw, 64px); color: var(--tomato); letter-spacing: -0.5px; }
   h1 span { display: block; font-size: 0.38em; color: var(--ink); letter-spacing: 0.08em; text-transform: uppercase; font-weight: 600; }
   h2 { font-size: 32px; }
   h4 { font-size: 15px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 6px; }
@@ -82,7 +83,7 @@
   .record { font: 800 16px var(--display); color: var(--muted); }
   .record.new { color: var(--tomato); }
   .stack { display: grid; gap: 10px; }
-  .card.tv { width: min(980px, 100%); }
+  .card.tv { max-width: 980px; }
   .tv-body { display: grid; grid-template-columns: auto 1fr; gap: 28px; align-items: start; }
   @media (max-width: 700px) { .tv-body { grid-template-columns: 1fr; } }
   .qr-box { display: grid; gap: 8px; justify-items: center; }
@@ -100,6 +101,9 @@
   .slot b { font: 800 18px var(--display); display: block; }
   .slot small { font-weight: 700; color: var(--muted); }
   .slot.off small { color: var(--tomato-dark); }
+  /* Navegadores sem "gap" em flexbox (TVs antigas): margens no lugar. */
+  .no-gap .row > *, .no-gap .seg > *, .no-gap .world-row > *, .no-gap .stars > * { margin: 0 10px 8px 0; }
+  .no-gap .card > * + *, .no-gap .stack > * + *, .no-gap .levels > * + * { margin-top: 12px; }
   @media (prefers-reduced-motion: reduce) { .star svg, button { transition: none; } }
 </style>
 </head>
@@ -203,6 +207,7 @@
 </div>
 
 <!-- scripts -->
+<script src="src/core/compat.js"></script>
 <script src="vendor/peerjs.min.js"></script>
 <script src="vendor/qrcode.js"></script>
 <script src="src/core/util.js"></script>
