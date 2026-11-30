@@ -63,6 +63,7 @@
       if (app.input.pausePressed() && s.state !== 'ended') app.setPaused(!s.paused);
       s.update(dt);
     } else if (s) s.updateFx(dt);
+    PP.UI.pollPads();
     app.input.endFrame();
   };
   // Música: toca durante a partida, para na pausa e no fim.

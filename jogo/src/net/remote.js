@@ -12,6 +12,7 @@
   const FEEL_ALL = { deliver: [50, 40, 80], fail: [120, 60, 120], fire: [250], go: [80], end: [200, 80, 200] };
 
   const R = (PP.remote = {
+    FEEL_PLAYER, FEEL_ALL,
     active: false, ready: false, code: null, error: null,
     slots: Array.from({ length: MAX }, () => null),
     byConn: new Map(),

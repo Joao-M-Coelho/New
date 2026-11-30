@@ -30,7 +30,7 @@
       PP.traffic.init(this);
     }
     // ---- feedback ----
-    sfx(n) { if (this.audio) this.audio.play(n); if (PP.remote && !this.preview) PP.remote.feel(n, this.actor); }
+    sfx(n) { if (this.audio) this.audio.play(n); if (this.preview) return; if (PP.remote) PP.remote.feel(n, this.actor); if (PP.app && PP.app.input && PP.app.input.feel) PP.app.input.feel(n, this.actor); }
     float(x, y, text, color, scale = 1) { this.floaters.push({ x, y, text, color, scale, life: 1.2, max: 1.2 }); }
     banner(text, color) { const same = this.banners.find((b) => b.text === text); if (same) { same.life = 1.8; return; } this.banners.push({ text, color, life: 1.8 }); if (this.banners.length > 3) this.banners.shift(); }
     deny(x, y, text) {

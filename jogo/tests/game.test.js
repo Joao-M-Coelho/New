@@ -495,6 +495,32 @@ function assert(c, msg) { if (!c) throw new Error(msg); }
     const th = await ev(() => PP.data.levels[1].stars[2]);
     assert(r.score >= th[2] && r.fireLeft === 0, 'score ' + r.score);
   });
+  await test('controle de videogame: navega no menu, entra jogador 2, começa e joga', async () => {
+    const pg = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    const errs = []; pg.on('pageerror', (e) => errs.push(e.message));
+    await pg.addInitScript(() => {
+      const mk = () => ({ axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) });
+      window.FAKE = [mk(), mk()];
+      navigator.getGamepads = () => window.FAKE;
+    });
+    await pg.goto(url);
+    const press = async (pad, b, frames = 3) => { await pg.evaluate(([pad, b]) => { FAKE[pad].buttons[b].pressed = true; PP.app.advance(1 / 60); FAKE[pad].buttons[b].pressed = false; PP.app.advance(1 / 60); }, [pad, b]); };
+    const r1 = await pg.evaluate(() => { PP.app.advance(1 / 60); return { players: PP.UI.players, focus: document.activeElement && document.activeElement.id }; });
+    await press(0, 13); // baixo
+    const r2 = await pg.evaluate(() => document.activeElement && (document.activeElement.id || document.activeElement.textContent));
+    await press(1, 0); // controle 2 aperta A: vira 2 jogadores
+    const r3 = await pg.evaluate(() => PP.UI.players);
+    await press(0, 9); // Start
+    const r4 = await pg.evaluate(() => { const s = PP.app.session; return { preview: PP.app.preview, n: s.players.length, state: s.state }; });
+    const r5 = await pg.evaluate(() => {
+      const s = PP.app.session; PP.app.advance(3); const x0 = s.players[1].x;
+      FAKE[1].axes[0] = 1; PP.app.advance(0.5); FAKE[1].axes[0] = 0; PP.app.advance(0.1);
+      return s.players[1].x - x0;
+    });
+    await pg.close();
+    assert(!errs.length, errs.join(' | '));
+    assert(r1.focus === 'btn-start' && r2 && r2 !== 'btn-start' && r3 === 2 && !r4.preview && r4.n === 2 && r5 > 0.5, JSON.stringify({ r1, r2, r3, r4, r5 }));
+  });
   await test('sem erros de JavaScript durante os testes', async () => { assert(!errors.length, errors.join(' | ')); });
 
   await page.screenshot({ path: path.join(ROOT, 'tests', 'last-run.png') });

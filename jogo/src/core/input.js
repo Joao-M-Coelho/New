@@ -31,7 +31,8 @@
     beginFrame() {
       let raw = [];
       try { raw = navigator.getGamepads ? Array.from(navigator.getGamepads()) : []; } catch (e) { raw = []; }
-      this.pads = raw.filter(Boolean).map((g) => ({ axes: g.axes.slice(), buttons: g.buttons.map((b) => b.pressed) }));
+      this.raw = raw.filter(Boolean);
+      this.pads = this.raw.map((g) => ({ axes: g.axes.slice(), buttons: g.buttons.map((b) => b.pressed) }));
       if (PP.remote) PP.remote.beginFrame();
     }
     endFrame() {
@@ -44,6 +45,35 @@
       return !!(p && p.buttons[b] && !(this.padPrev[i] && this.padPrev[i][b]));
     }
     padsConnected() { return this.pads.length; }
+    // Vibração no controle (quando o navegador e o controle suportam).
+    feel(name, actor) {
+      const R = PP.remote; if (!R || !this.raw || !this.raw.length) return;
+      const own = R.FEEL_PLAYER[name], all = R.FEEL_ALL[name];
+      const buzz = (g, pat) => {
+        const act = g && g.vibrationActuator;
+        if (!act || !act.playEffect) return;
+        const ms = pat.filter((_, i) => i % 2 === 0).reduce((a, b) => a + b, 0) * 1.5;
+        try { const p = act.playEffect('dual-rumble', { duration: ms, strongMagnitude: all ? 0.8 : 0.35, weakMagnitude: all ? 0.6 : 0.7 }); if (p && p.catch) p.catch(() => {}); } catch (e) { /* sem vibração */ }
+      };
+      if (own && actor) buzz(this.raw[actor.index], own);
+      if (all) this.raw.forEach((g) => buzz(g, all));
+    }
+    // Menus com o controle: direcional/analógico movem o foco, A confirma, B volta, Start começa.
+    menuNav() {
+      const out = { dir: null, a: false, b: false, start: false }, now = performance.now();
+      this.navRep = this.navRep || {};
+      this.pads.forEach((p, i) => {
+        const ax = p.axes[0] || 0, ay = p.axes[1] || 0;
+        const d = p.buttons[12] || ay < -0.6 ? 'up' : p.buttons[13] || ay > 0.6 ? 'down' : p.buttons[14] || ax < -0.6 ? 'left' : p.buttons[15] || ax > 0.6 ? 'right' : null;
+        const r = this.navRep[i] || (this.navRep[i] = { d: null, t: 0 });
+        if (d && (d !== r.d || now >= r.t)) { out.dir = d; r.t = now + (d !== r.d ? 420 : 150); }
+        r.d = d;
+        if (this.padJust(i, 0)) out.a = true;
+        if (this.padJust(i, 1) || this.padJust(i, 8)) out.b = true;
+        if (this.padJust(i, 9)) out.start = true;
+      });
+      return out;
+    }
     any(list, set) { return list.some((c) => set.has(c)); }
     forPlayer(index, count) {
       const kb = Input.bindings(index, count);

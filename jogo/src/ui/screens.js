@@ -6,7 +6,7 @@
     solo: [['Mover', 'WASD ou setas'], ['Pegar / soltar / entregar', 'Espaço'], ['Cortar e lavar (segurar)', 'E'], ['Correr', 'Shift'], ['Pausa', 'Esc']],
     p1: [['Mover', 'WASD'], ['Pegar / soltar', 'Espaço'], ['Cortar / lavar', 'E'], ['Correr', 'Shift esq.']],
     p2: [['Mover', 'Setas'], ['Pegar / soltar', 'K'], ['Cortar / lavar', 'L'], ['Correr', 'J']],
-    pad: [['Mover', 'Analógico ou direcional'], ['Pegar / soltar', 'A'], ['Cortar / lavar', 'X'], ['Correr', 'B'], ['Pausa', 'Start']],
+    pad: [['Mover', 'Analógico ou direcional'], ['Pegar / soltar', 'A'], ['Cortar / lavar', 'X'], ['Correr', 'B'], ['Pausa', 'Start'], ['Menus', 'Direcional + A (B volta)']],
   };
   // Botões que funcionam em qualquer navegador: alguns de TV não disparam "click" com o cursor
   // do controle remoto, só "mouseup"/"pointerup". O primeiro evento vale; os outros são ignorados.
@@ -225,13 +225,35 @@
         if (['Escape', 'GoBack', 'BrowserBack', 'Backspace'].includes(e.key) && !$('tv').hidden) { e.preventDefault(); return; }
         const d = dirs[e.key];
         if (!d) return;
+        if (this.navigate(d)) e.preventDefault();
+      });
+    },
+    // Controle de videogame nos menus (chamado a cada passo do jogo).
+    pollPads() {
+      const inp = this.app.input;
+      if (inp.capture || !inp.pads.length) return;
+      const scrId = ['menu', 'pause', 'results', 'tv'].find((id) => !$(id).hidden);
+      if (!scrId) return;
+      const n = inp.menuNav();
+      // Um controle novo apertou algo no menu: entra como mais um jogador.
+      let joined = false;
+      if (scrId === 'menu') inp.pads.forEach((p, i) => { if (i >= (this.players || 1) && i < 4 && p.buttons.some((b, j) => b && inp.padJust(i, j))) { this.setPlayers(i + 1); joined = true; } });
+      if (joined) return; // o primeiro aperto só entra no jogo
+      if (n.dir) this.navigate({ up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[n.dir]);
+      const act = document.activeElement, scr = $(scrId);
+      const ok = (id) => { const b = $(id); if (b && !b.disabled && !b.hidden) { b.focus(); b.click(); return true; } return false; };
+      if (n.a) { if (act && act.tagName === 'BUTTON' && scr.contains(act) && !act.disabled) act.click(); else this.navigate([0, 1]); }
+      else if (n.start) { if (scrId === 'menu') ok('btn-start'); else if (scrId === 'results' && this.resultsReady) ok('btn-next') || ok('btn-again'); else if (scrId === 'tv') ok('btn-tv-start'); }
+      else if (n.b) { if (scrId === 'pause') ok('btn-resume'); else if (scrId === 'results' && this.resultsReady) ok('btn-menu'); }
+    },
+    navigate(d) {
+      {
         const scr = ['menu', 'pause', 'results', 'tv'].map($).find((el) => !el.hidden);
         if (!scr) return;
         const btns = [...scr.querySelectorAll('button')].filter((b) => !b.disabled && !b.hidden && b.offsetParent);
-        if (!btns.length) return;
-        e.preventDefault();
+        if (!btns.length) return false;
         const cur = document.activeElement && btns.includes(document.activeElement) ? document.activeElement : null;
-        if (!cur) return btns[0].focus();
+        if (!cur) { btns[0].focus(); return true; }
         const a = cur.getBoundingClientRect(), ax = a.x + a.width / 2, ay = a.y + a.height / 2;
         let best = null, bd = Infinity;
         for (const b of btns) {
@@ -242,8 +264,9 @@
           const score = along + Math.abs(dx * d[1] + dy * d[0]) * 2.5;
           if (score < bd) { bd = score; best = b; }
         }
-        if (best) best.focus();
-      });
+        if (best) { best.focus(); if (best.scrollIntoView) best.scrollIntoView({ block: 'nearest' }); }
+        return true;
+      }
     },
     start() {
       if (PP.remote.active) return this.startTV();
