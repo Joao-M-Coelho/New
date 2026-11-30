@@ -180,7 +180,7 @@
     // Começa a partida com um jogador por celular conectado (vagas compactadas em P1, P2...).
     startTV() {
       const R = PP.remote;
-      if (!R.count()) { this.renderTV('Conecte pelo menos um celular.'); return; }
+      if (!R.count()) { this.renderTV('Conecte um celular ou aperte A num controle ligado na TV.'); return; }
       const inGame = this.app.session && !this.app.preview;
       if (!inGame) {
         const keep = R.slots.filter(Boolean);
@@ -206,8 +206,8 @@
       }
       $('tv-slots').innerHTML = R.slots.map((s, i) => {
         const look = PP.data.characters[i];
-        if (!s) return `<div class="slot"><span class="dot">P${i + 1}</span><div><b>Vaga livre</b><small>Esperando celular</small></div></div>`;
-        return `<div class="slot on ${s.online ? '' : 'off'}"><span class="dot" style="background:${look.body}">P${i + 1}</span><div><b>${look.name}</b><small>${s.online ? 'Conectado' : 'Sem sinal: reabra o controle'}</small></div></div>`;
+        if (!s) return `<div class="slot"><span class="dot">P${i + 1}</span><div><b>Vaga livre</b><small>Celular ou botão A no controle</small></div></div>`;
+        return `<div class="slot on ${s.online ? '' : 'off'}"><span class="dot" style="background:${look.body}">P${i + 1}</span><div><b>${look.name}</b><small>${s.local ? '🎮 Controle na TV' : s.online ? 'Celular conectado' : 'Sem sinal: reabra o controle'}</small></div></div>`;
       }).join('');
       const lv = PP.data.levels[this.app.levelIndex];
       const n = Math.max(1, R.count());
@@ -239,6 +239,8 @@
       // Um controle novo apertou algo no menu: entra como mais um jogador.
       let joined = false;
       if (scrId === 'menu') inp.pads.forEach((p, i) => { if (i >= (this.players || 1) && i < 4 && p.buttons.some((b, j) => b && inp.padJust(i, j))) { this.setPlayers(i + 1); joined = true; } });
+      // Modo TV: controle ligado na TV box entra numa vaga livre ao apertar um botão.
+      if (scrId === 'tv' && PP.remote.active) inp.pads.forEach((p, i) => { if (!PP.remote.padSlot(i) && p.buttons.some((b, j) => b && inp.padJust(i, j)) && PP.remote.joinPad(i)) { joined = true; this.renderTV(); } });
       if (joined) return; // o primeiro aperto só entra no jogo
       if (n.dir) this.navigate({ up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[n.dir]);
       const act = document.activeElement, scr = $(scrId);

@@ -55,7 +55,9 @@
         const ms = pat.filter((_, i) => i % 2 === 0).reduce((a, b) => a + b, 0) * 1.5;
         try { const p = act.playEffect('dual-rumble', { duration: ms, strongMagnitude: all ? 0.8 : 0.35, weakMagnitude: all ? 0.6 : 0.7 }); if (p && p.catch) p.catch(() => {}); } catch (e) { /* sem vibração */ }
       };
-      if (own && actor) buzz(this.raw[actor.index], own);
+      let pi = actor ? actor.index : -1;
+      if (R.active && actor) { const sl = R.slots[actor.index]; pi = sl && sl.local ? sl.pad : -1; }
+      if (own && pi >= 0) buzz(this.raw[pi], own);
       if (all) this.raw.forEach((g) => buzz(g, all));
     }
     // Menus com o controle: direcional/analógico movem o foco, A confirma, B volta, Start começa.
@@ -85,16 +87,19 @@
         use = this.any(kb.use, this.down);
         dash = this.any(kb.dash, this.just);
       }
-      const p = this.pads[index];
+      // No modo TV, cada controle da TV box só comanda a vaga que ele ocupou.
+      let pi = index;
+      if (PP.remote && PP.remote.active) { const sl = PP.remote.slots[index]; pi = sl && sl.local ? sl.pad : -1; }
+      const p = this.pads[pi];
       if (p) {
         let ax = p.axes[0] || 0, ay = p.axes[1] || 0;
         if (Math.hypot(ax, ay) < 0.25) { ax = 0; ay = 0; }
         if (p.buttons[15]) ax = 1; if (p.buttons[14]) ax = -1;
         if (p.buttons[13]) ay = 1; if (p.buttons[12]) ay = -1;
         if (ax || ay) { mx = ax; my = ay; }
-        pick = pick || this.padJust(index, 0);
-        use = use || !!p.buttons[2];
-        dash = dash || this.padJust(index, 1);
+        pick = pick || this.padJust(pi, 0);
+        use = use || !!p.buttons[2] || !!p.buttons[3];
+        dash = dash || this.padJust(pi, 1);
       }
       const r = PP.remote && PP.remote.input(index); // celular usado como controle
       if (r) {

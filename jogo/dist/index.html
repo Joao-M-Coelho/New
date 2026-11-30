@@ -149,7 +149,7 @@
     <div>
       <h4>Modo TV</h4>
       <h2>Use o celular como controle</h2>
-      <p class="note">Aponte a câmera do celular para o código. Até 4 jogadores. Celulares e TV precisam estar na mesma rede Wi-Fi.</p>
+      <p class="note">Aponte a câmera do celular para o código. Até 4 jogadores. Tem controle ligado na TV? Aperte A nele para entrar também.</p>
     </div>
     <div class="tv-body">
       <div class="qr-box">
@@ -5309,7 +5309,12 @@ var qrcode = function() {
         } catch (e) {
         }
       };
-      if (own && actor) buzz(this.raw[actor.index], own);
+      let pi = actor ? actor.index : -1;
+      if (R.active && actor) {
+        const sl = R.slots[actor.index];
+        pi = sl && sl.local ? sl.pad : -1;
+      }
+      if (own && pi >= 0) buzz(this.raw[pi], own);
       if (all) this.raw.forEach((g) => buzz(g, all));
     }
     // Menus com o controle: direcional/analógico movem o foco, A confirma, B volta, Start começa.
@@ -5344,7 +5349,12 @@ var qrcode = function() {
         use = this.any(kb.use, this.down);
         dash = this.any(kb.dash, this.just);
       }
-      const p = this.pads[index];
+      let pi = index;
+      if (PP.remote && PP.remote.active) {
+        const sl = PP.remote.slots[index];
+        pi = sl && sl.local ? sl.pad : -1;
+      }
+      const p = this.pads[pi];
       if (p) {
         let ax = p.axes[0] || 0, ay = p.axes[1] || 0;
         if (Math.hypot(ax, ay) < 0.25) {
@@ -5359,9 +5369,9 @@ var qrcode = function() {
           mx = ax;
           my = ay;
         }
-        pick = pick || this.padJust(index, 0);
-        use = use || !!p.buttons[2];
-        dash = dash || this.padJust(index, 1);
+        pick = pick || this.padJust(pi, 0);
+        use = use || !!p.buttons[2] || !!p.buttons[3];
+        dash = dash || this.padJust(pi, 1);
       }
       const r = PP.remote && PP.remote.input(index);
       if (r) {
@@ -7850,6 +7860,20 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
       else if (this.screen() === "playing") PP.app.setPaused(true);
       this.changed();
     },
+    // Controle de videogame ligado na TV box ocupa uma vaga como se fosse um celular.
+    joinPad(pi) {
+      if (this.slots.some((s) => s && s.local && s.pad === pi)) return false;
+      if (PP.app.session && !PP.app.preview) return false;
+      const i = this.slots.findIndex((s) => !s);
+      if (i < 0) return false;
+      this.slots[i] = { id: "pad" + pi, index: i, local: true, pad: pi, online: true, last: Infinity, in: blankIn(), prevPick: 0, prevDash: 0, justPick: false, justDash: false };
+      PP.app.audio.play("order");
+      this.changed();
+      return true;
+    },
+    padSlot(pi) {
+      return this.slots.find((s) => s && s.local && s.pad === pi) || null;
+    },
     kick(i) {
       const s = this.slots[i];
       if (!s) return;
@@ -7890,7 +7914,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
     },
     broadcast(msg) {
       if (!this.host || !this.host.send) return;
-      for (const s of this.slots) if (s && s.online) this.host.send(s.cid, msg);
+      for (const s of this.slots) if (s && s.online && s.cid) this.host.send(s.cid, msg);
     },
     changed() {
       if (this.active) {
@@ -7908,7 +7932,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
       const own = FEEL_PLAYER[name], all = FEEL_ALL[name];
       if (own && actor) {
         const s = this.slots[actor.index];
-        if (s && s.online) this.host.send(s.cid, { t: "buzz", p: own });
+        if (s && s.online && s.cid) this.host.send(s.cid, { t: "buzz", p: own });
       }
       if (all) this.broadcast({ t: "buzz", p: all });
     },
@@ -7931,7 +7955,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
       if (ses && !PP.app.preview && now - (this.ctxAt || 0) > 100) {
         this.ctxAt = now;
         for (const s of this.slots) {
-          if (!s || !s.online || !ses.players[s.index]) continue;
+          if (!s || !s.online || !s.cid || !ses.players[s.index]) continue;
           const d = PP.interaction.describe(ses.players[s.index], ses);
           const key = JSON.stringify(d);
           if (key !== s.ctxKey) {
@@ -7951,7 +7975,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
     },
     input(i) {
       const s = this.active && this.slots[i];
-      if (!s) return null;
+      if (!s || s.local) return null;
       return { mx: s.in.mx, my: s.in.my, use: s.in.use, pick: s.justPick, dash: s.justDash };
     }
   };
@@ -23708,7 +23732,7 @@ var __async = (__this, __arguments, generator) => {
     startTV() {
       const R = PP.remote;
       if (!R.count()) {
-        this.renderTV("Conecte pelo menos um celular.");
+        this.renderTV("Conecte um celular ou aperte A num controle ligado na TV.");
         return;
       }
       const inGame = this.app.session && !this.app.preview;
@@ -23748,8 +23772,8 @@ var __async = (__this, __arguments, generator) => {
       }
       $("tv-slots").innerHTML = R.slots.map((s, i) => {
         const look = PP.data.characters[i];
-        if (!s) return `<div class="slot"><span class="dot">P${i + 1}</span><div><b>Vaga livre</b><small>Esperando celular</small></div></div>`;
-        return `<div class="slot on ${s.online ? "" : "off"}"><span class="dot" style="background:${look.body}">P${i + 1}</span><div><b>${look.name}</b><small>${s.online ? "Conectado" : "Sem sinal: reabra o controle"}</small></div></div>`;
+        if (!s) return `<div class="slot"><span class="dot">P${i + 1}</span><div><b>Vaga livre</b><small>Celular ou bot\xE3o A no controle</small></div></div>`;
+        return `<div class="slot on ${s.online ? "" : "off"}"><span class="dot" style="background:${look.body}">P${i + 1}</span><div><b>${look.name}</b><small>${s.local ? "\u{1F3AE} Controle na TV" : s.online ? "Celular conectado" : "Sem sinal: reabra o controle"}</small></div></div>`;
       }).join("");
       const lv = PP.data.levels[this.app.levelIndex];
       const n = Math.max(1, R.count());
@@ -23786,6 +23810,12 @@ var __async = (__this, __arguments, generator) => {
         if (i >= (this.players || 1) && i < 4 && p.buttons.some((b, j) => b && inp.padJust(i, j))) {
           this.setPlayers(i + 1);
           joined = true;
+        }
+      });
+      if (scrId === "tv" && PP.remote.active) inp.pads.forEach((p, i) => {
+        if (!PP.remote.padSlot(i) && p.buttons.some((b, j) => b && inp.padJust(i, j)) && PP.remote.joinPad(i)) {
+          joined = true;
+          this.renderTV();
         }
       });
       if (joined) return;

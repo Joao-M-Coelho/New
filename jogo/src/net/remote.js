@@ -94,6 +94,18 @@
       else if (this.screen() === 'playing') PP.app.setPaused(true);
       this.changed();
     },
+    // Controle de videogame ligado na TV box ocupa uma vaga como se fosse um celular.
+    joinPad(pi) {
+      if (this.slots.some((s) => s && s.local && s.pad === pi)) return false;
+      if (PP.app.session && !PP.app.preview) return false;
+      const i = this.slots.findIndex((s) => !s);
+      if (i < 0) return false;
+      this.slots[i] = { id: 'pad' + pi, index: i, local: true, pad: pi, online: true, last: Infinity, in: blankIn(), prevPick: 0, prevDash: 0, justPick: false, justDash: false };
+      PP.app.audio.play('order');
+      this.changed();
+      return true;
+    },
+    padSlot(pi) { return this.slots.find((s) => s && s.local && s.pad === pi) || null; },
     kick(i) { const s = this.slots[i]; if (!s) return; if (s.cid) { this.host.send(s.cid, { t: 'full', kicked: true }); this.byConn.delete(s.cid); } this.slots[i] = null; this.changed(); },
 
     // Comandos de menu enviados pelo celular (qualquer jogador pode usar).
@@ -121,7 +133,7 @@
       return { t: 'state', screen: this.screen(), level: lv.id + ' · ' + lv.name, players: this.count(), canNext: PP.UI.canNext ? PP.UI.canNext() : false };
     },
     sendState(cid) { this.host.send(cid, this.stateMsg()); },
-    broadcast(msg) { if (!this.host || !this.host.send) return; for (const s of this.slots) if (s && s.online) this.host.send(s.cid, msg); },
+    broadcast(msg) { if (!this.host || !this.host.send) return; for (const s of this.slots) if (s && s.online && s.cid) this.host.send(s.cid, msg); },
     changed() {
       if (this.active) {
         const st = JSON.stringify(this.stateMsg());
@@ -134,7 +146,7 @@
     feel(name, actor) {
       if (!this.active) return;
       const own = FEEL_PLAYER[name], all = FEEL_ALL[name];
-      if (own && actor) { const s = this.slots[actor.index]; if (s && s.online) this.host.send(s.cid, { t: 'buzz', p: own }); }
+      if (own && actor) { const s = this.slots[actor.index]; if (s && s.online && s.cid) this.host.send(s.cid, { t: 'buzz', p: own }); }
       if (all) this.broadcast({ t: 'buzz', p: all });
     },
 
@@ -154,7 +166,7 @@
       if (ses && !PP.app.preview && now - (this.ctxAt || 0) > 100) {
         this.ctxAt = now;
         for (const s of this.slots) {
-          if (!s || !s.online || !ses.players[s.index]) continue;
+          if (!s || !s.online || !s.cid || !ses.players[s.index]) continue;
           const d = PP.interaction.describe(ses.players[s.index], ses);
           const key = JSON.stringify(d);
           if (key !== s.ctxKey) { s.ctxKey = key; this.host.send(s.cid, { t: 'ctx', ...d }); }
@@ -167,7 +179,7 @@
     },
     input(i) {
       const s = this.active && this.slots[i];
-      if (!s) return null;
+      if (!s || s.local) return null;
       return { mx: s.in.mx, my: s.in.my, use: s.in.use, pick: s.justPick, dash: s.justDash };
     },
   });

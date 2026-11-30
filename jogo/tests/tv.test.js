@@ -206,6 +206,28 @@ const assert = (c, m) => { if (!c) throw new Error(m); };
     const vis = await T(() => !document.getElementById('menu').hidden);
     assert(vis, 'menu principal não voltou');
   });
+  await test('controle ligado na TV entra na sala junto com um celular', async () => {
+    await T(() => { const mk = () => ({ id: 'TV pad', connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }); window.FAKE = [mk()]; navigator.getGamepads = () => window.FAKE; });
+    if (await T(() => document.getElementById('tv').hidden)) await tv.click('#btn-tv');
+    await until(tv, () => PP.remote.ready);
+    await T(() => { FAKE[0].buttons[0].pressed = true; });
+    await until(tv, () => PP.remote.slots.some((s) => s && s.local));
+    await T(() => { FAKE[0].buttons[0].pressed = false; });
+    const p = await phone();
+    await until(p, () => /^P\d$/.test(document.getElementById('badge').textContent));
+    const slots = await T(() => PP.remote.slots.map((s) => s ? (s.local ? 'pad' : 'cel') : '-').join());
+    await T(() => PP.UI.startTV());
+    await until(tv, () => PP.app.session && !PP.app.preview && PP.app.session.state === 'playing', null, 6000);
+    const before = await T(() => PP.app.session.players.map((q) => [q.x, q.y]));
+    await T(() => { FAKE[0].axes[0] = 1; });
+    await tv.waitForTimeout(500);
+    await T(() => { FAKE[0].axes[0] = 0; });
+    await tv.waitForTimeout(150);
+    const after = await T(() => PP.app.session.players.map((q) => [q.x, q.y]));
+    const moved = after.map((a, i) => Math.hypot(a[0] - before[i][0], a[1] - before[i][1]) > 0.3);
+    const padIdx = await T(() => PP.remote.slots.findIndex((s) => s && s.local));
+    assert(slots.split(',').filter((x) => x !== '-').length === 2 && moved.length === 2 && moved[padIdx] && !moved[1 - padIdx], JSON.stringify({ slots, moved, padIdx }));
+  });
   await test('sem erros de JavaScript', async () => { assert(!errors.length, errors.join(' | ')); });
 
   await browser.close(); srv.close();
