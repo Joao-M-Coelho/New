@@ -39,7 +39,7 @@ const assert = (c, m) => { if (!c) throw new Error(m); };
     const tvCtx = await browser.newContext();
     await tvCtx.addInitScript(() => { delete window.RTCPeerConnection; delete window.webkitRTCPeerConnection; }); // TV sem WebRTC
     const tv = await tvCtx.newPage(); tv.on('pageerror', (e) => errors.push('tv ' + e.message));
-    await tv.goto(`http://localhost:${web.address().port}/index.html${q}`);
+    await tv.goto(`http://localhost:${web.address().port}/index.html${q}${q.includes("?") ? "&" : "?"}gfx=2d`);
     await tv.click('#btn-tv');
     await tv.waitForFunction(() => PP.remote.ready, null, { timeout: 8000 });
     const url = await tv.evaluate(() => PP.remote.controllerURL());

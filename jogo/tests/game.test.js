@@ -375,7 +375,7 @@ function assert(c, msg) { if (!c) throw new Error(msg); }
   await test('tempo real: laço de animação roda e responde ao teclado', async () => {
     const p2 = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     p2.on('pageerror', (e) => errors.push(e.message));
-    await p2.goto(url.replace('?test', ''));
+    await p2.goto(url.replace('?test', '?gfx=2d'));
     await p2.click('#btn-start');
     await p2.waitForTimeout(3000);
     const a = await p2.evaluate(() => ({ x: PP.app.session.players[0].x, st: PP.app.session.state }));

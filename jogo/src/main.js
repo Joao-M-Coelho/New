@@ -13,7 +13,25 @@
     preview: true,
   });
   PP.save.load();
-  app.renderer = new PP.Renderer(document.getElementById('game'));
+  const cv3 = document.getElementById('game3d');
+  app.r2d = app.renderer = new PP.Renderer(document.getElementById('game'));
+  app.has3d = !!(PP.Renderer3D && PP.Renderer3D.supported());
+  // Gráficos: '3d' (three.js) ou '2d' (simples). Sem WebGL, fica no 2D.
+  app.setGfx = (g) => {
+    app.gfx = g;
+    let r = app.r2d;
+    if (g === '3d' && app.has3d) {
+      try {
+        if (!app.r3d) { app.r3d = new PP.Renderer3D(app.r2d, cv3); app.r3d.onLost = () => { app.has3d = false; app.setGfx('2d'); }; }
+        r = app.r3d;
+      } catch (e) { console.warn('3D indisponível', e); app.has3d = false; }
+    }
+    cv3.style.display = r === app.r2d ? 'none' : 'block';
+    app.renderer = r;
+    if (app.session) app.render();
+  };
+  const forced = params.get('gfx');
+  app.setGfx(forced ? (forced === '2d' ? '2d' : '3d') : app.test ? '2d' : PP.save.data.settings.gfx || '3d');
 
   app.makeSession = (levelIndex, players, seed) => new PP.Session({
     def: app.mode === 'versus' ? PP.data.arenas[app.arenaIndex] : PP.data.levels[levelIndex], players, looks: app.looks, input: app.input, audio: app.audio,

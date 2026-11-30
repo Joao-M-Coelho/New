@@ -39,6 +39,13 @@
       tap($('btn-arena'), () => { this.app.arenaIndex = (this.app.arenaIndex + 1) % PP.data.arenas.length; this.updateArena(); });
       this.updateArena();
       this.app.difficulty = PP.save.data.settings.difficulty || (this.app.test ? 'normal' : 'easy');
+      const gfxLabel = () => { $('btn-gfx').textContent = 'Gráficos: ' + (!this.app.has3d ? 'simples (sem 3D)' : this.app.gfx === '3d' ? '3D' : 'simples'); };
+      tap($('btn-gfx'), () => {
+        if (!this.app.has3d) return;
+        this.app.setGfx(this.app.gfx === '3d' ? '2d' : '3d');
+        PP.save.data.settings.gfx = this.app.gfx; PP.save.store(); gfxLabel();
+      });
+      gfxLabel();
       const diffLabel = () => { $('btn-diff').textContent = 'Dificuldade: ' + PP.difficulty().name; };
       tap($('btn-diff'), () => {
         this.app.difficulty = this.app.difficulty === 'easy' ? 'normal' : 'easy';

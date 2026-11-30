@@ -31,7 +31,7 @@ const assert = (c, m) => { if (!c) throw new Error(m); };
   const errors = [];
   const tv = await ctx.newPage();
   tv.on('pageerror', (e) => errors.push('TV: ' + e.message));
-  await tv.goto(base + '/index.html?net=local');
+  await tv.goto(base + '/index.html?net=local&gfx=2d');
   const T = (fn, a) => tv.evaluate(fn, a);
   const phones = [];
   async function phone() {

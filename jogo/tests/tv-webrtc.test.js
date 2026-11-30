@@ -26,7 +26,7 @@ const assert = (c, m) => { if (!c) throw new Error(m); };
   let ok = 0;
   try {
     const tv = await ctx.newPage(); tv.on('pageerror', (e) => errors.push(e.message));
-    await tv.goto(`http://localhost:${srv.address().port}/index.html${q}`);
+    await tv.goto(`http://localhost:${srv.address().port}/index.html${q}${q.includes("?") ? "&" : "?"}gfx=2d`);
     await tv.click('#btn-tv');
     await tv.waitForFunction(() => PP.remote.ready, null, { timeout: 10000 });
     const url = await tv.evaluate(() => PP.remote.controllerURL());

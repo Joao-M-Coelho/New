@@ -64,7 +64,7 @@ Fase normal libera com 1 estrela na anterior. As secretas liberam por conquista
 
 **Cozinheiros:** 8 personagens, 4 liberados por estrelas na campanha. Música sintetizada por mundo.
 
-## Arquitetura## Arquitetura
+## Arquitetura
 
 Cada sistema fica num arquivo; as fases são só dados.
 
@@ -77,7 +77,7 @@ src/
            stations.js (cozimento, fogo, retorno de pratos) · dynamic.js (pontes, móveis, esteiras)
            traffic.js (carros) · orders.js (pedidos, combo, pontos, times)
            session.js (GameManager da partida, timer, resultado)
-  render/  renderer.js (cozinha e HUD)
+  render/  renderer.js (cozinha 2D "simples" e HUD), renderer3d.js (cozinha em 3D com three.js r149 em vendor/; o HUD 2D fica por cima. Menu "Gráficos: 3D/simples"; ?gfx=2d|3d|low força o modo; TV usa modo leve sem sombras)
   net/     transport.js (WebRTC/PeerJS ou canal local) · remote.js (sala da TV, vagas, vibração)
   controller/ controller.js (controle no celular, usado por controle.html)
   ui/      screens.js (menu, pausa, resultado, sala da TV, navegação por controle remoto)

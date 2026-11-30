@@ -17,7 +17,7 @@ const assert = (c, m) => { if (!c) throw new Error(m); };
     rsp.writeHead(200, { 'Content-Type': f.endsWith('.html') ? 'text/html' : 'text/javascript' }); fs.createReadStream(f).pipe(rsp);
   }).listen(0);
   await new Promise((r) => srv.once('listening', r));
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   const errors = []; page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(`http://localhost:${srv.address().port}/index.html?test`);
@@ -171,6 +171,34 @@ const assert = (c, m) => { if (!c) throw new Error(m); };
     await start('1-1');
     const r = await ev(() => { const s = PP.app.session, p = s.players[0]; Object.assign(p, { x: 3.03, y: 1.31, fx: 0.15, fy: -0.99 }); const t = PP.interaction.pickTarget(p, s); return t && [t.x, t.y, t.type]; });
     assert(r && r[1] === 0 && (r[0] === 3 || r[0] === 2), JSON.stringify(r));
+  });
+  await test('gráficos 3D: todas as fases e arenas montam e desenham (com e sem modo leve)', async () => {
+    for (const q of ['', '&gfx=low']) {
+      const pg = await browser.newPage({ viewport: { width: 960, height: 540 } });
+      const errs = []; pg.on('pageerror', (e) => errs.push(e.message));
+      await pg.goto(`http://localhost:${srv.address().port}/index.html?test&gfx=3d${q}`);
+      await pg.addScriptTag({ path: path.join(__dirname, 'bot.js') });
+      const r = await pg.evaluate(() => {
+        const app = PP.app;
+        if (!app.has3d) return { skip: true };
+        const bad = [];
+        const run = (i) => {
+          app.start(i, 4, 5); const s = app.session;
+          const bots = s.players.map((_, j) => new TestBot(s, j, {}));
+          s.input = { forPlayer: (j) => bots[j].out };
+          for (let k = 0; k < 60 * 25; k++) { bots.forEach((b) => b.tick()); s.update(1 / 60); if (k % 120 === 0) app.render(); }
+          app.render();
+          const r3 = app.r3d, calls = r3.gl.info.render.calls;
+          if (app.renderer !== r3 || calls < 5 || calls > 160) bad.push(s.def.id + ':' + calls);
+        };
+        PP.data.levels.forEach((_, i) => run(i));
+        app.mode = 'versus'; PP.data.arenas.forEach((_, a) => { app.arenaIndex = a; run(0); }); app.mode = 'campaign';
+        return { bad, n: app.r3d.items.size };
+      });
+      await pg.close();
+      if (r.skip) { console.log('       (sem WebGL neste navegador: teste pulado)'); return; }
+      assert(!errs.length && !r.bad.length, errs.join(' | ') + ' ' + JSON.stringify(r));
+    }
   });
   await test('sem erros de JavaScript', async () => { assert(!errors.length, errors.join(' | ')); });
   await browser.close(); srv.close();
