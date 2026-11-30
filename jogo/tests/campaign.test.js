@@ -186,7 +186,7 @@ const assert = (c, m) => { if (!c) throw new Error(m); };
           app.start(i, 4, 5); const s = app.session;
           const bots = s.players.map((_, j) => new TestBot(s, j, {}));
           s.input = { forPlayer: (j) => bots[j].out };
-          for (let k = 0; k < 60 * 25; k++) { bots.forEach((b) => b.tick()); s.update(1 / 60); if (k % 120 === 0) app.render(); }
+          for (let k = 0; k < 60 * 25; k++) { bots.forEach((b) => b.tick()); s.update(1 / 60); if (k % 500 === 0) { app.render(); app.r3d.gl.getContext().finish(); } }
           app.render();
           const r3 = app.r3d, calls = r3.gl.info.render.calls;
           if (app.renderer !== r3 || calls < 5 || calls > 160) bad.push(s.def.id + ':' + calls);
