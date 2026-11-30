@@ -26,6 +26,7 @@
         r = app.r3d;
       } catch (e) { console.warn('3D indisponível', e); app.has3d = false; }
     }
+    if (r === app.r2d && app.r2d.maxDpr) { app.r2d.maxDpr = 0; app.r2d.resize(); }
     cv3.style.display = r === app.r2d ? 'none' : 'block';
     document.getElementById('vignette').style.display = r !== app.r2d && !PP.isTV ? 'block' : 'none';
     app.renderer = r;

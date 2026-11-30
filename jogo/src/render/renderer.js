@@ -33,7 +33,7 @@
     }
     resize() {
       // TVs têm processador fraco: desenha a 75% e a tela estica (quase não se nota de longe).
-      const dpr = PP.isTV ? 0.75 : Math.min(2, window.devicePixelRatio || 1);
+      const dpr = PP.isTV ? 0.75 : Math.min(this.maxDpr || 2, window.devicePixelRatio || 1);
       this.W = this.cv.clientWidth || window.innerWidth; this.H = this.cv.clientHeight || window.innerHeight;
       this.cv.width = Math.round(this.W * dpr); this.cv.height = Math.round(this.H * dpr);
       this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);

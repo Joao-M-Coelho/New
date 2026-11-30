@@ -16107,7 +16107,7 @@ var __async = (__this, __arguments, generator) => {
       window.addEventListener("resize", () => this.resize());
     }
     resize() {
-      const dpr = PP.isTV ? 0.75 : Math.min(2, window.devicePixelRatio || 1);
+      const dpr = PP.isTV ? 0.75 : Math.min(this.maxDpr || 2, window.devicePixelRatio || 1);
       this.W = this.cv.clientWidth || window.innerWidth;
       this.H = this.cv.clientHeight || window.innerHeight;
       this.cv.width = Math.round(this.W * dpr);
@@ -18296,6 +18296,15 @@ var __async = (__this, __arguments, generator) => {
       this.frame = 0;
       this.vfx = [];
       this.lost = false;
+      this.levels = [{ pr: 1.5, sh: true }, { pr: 1, sh: true }, { pr: 1, sh: false }, { pr: 0.75, sh: false }, { pr: 0.6, sh: false }];
+      let lv = 0;
+      try {
+        lv = +(PP.save.data.settings.gfxLevel || 0);
+      } catch (e) {
+        lv = 0;
+      }
+      this.level = Q.low ? 3 : Math.max(0, Math.min(this.levels.length - 1, lv || 0));
+      this.ft = [];
       canvas.addEventListener("webglcontextlost", (e) => {
         e.preventDefault();
         this.lost = true;
@@ -18345,12 +18354,43 @@ var __async = (__this, __arguments, generator) => {
     resize() {
       this.W = this.cv.clientWidth || window.innerWidth;
       this.H = this.cv.clientHeight || window.innerHeight;
-      this.gl.setPixelRatio(Q.low ? 0.75 : Math.min(2, window.devicePixelRatio || 1));
+      const L = this.levels[this.level];
+      this.gl.setPixelRatio(Math.min(L.pr, window.devicePixelRatio || 1));
+      this.r2d.maxDpr = L.pr >= 1.5 ? 1.5 : 1;
+      this.r2d.resize();
       this.gl.setSize(this.W, this.H, false);
       this.fitKey = null;
     }
     dispose() {
       this.gl.dispose();
+    }
+    // Mede o tempo entre quadros durante a partida e ajusta resolução e sombras.
+    tune() {
+      const now = performance.now();
+      if (this.lastT) {
+        const d = now - this.lastT;
+        if (d < 1e3) this.ft.push(d);
+      }
+      this.lastT = now;
+      if (this.ft.length < 60) return;
+      const m = this.ft.slice().sort((a, b) => a - b)[Math.floor(this.ft.length / 2)];
+      this.ft = [];
+      let lv = this.level;
+      if (m > 21 && lv < this.levels.length - 1) lv = Math.min(this.levels.length - 1, lv + (m > 40 ? 2 : 1));
+      else if (m < 13 && lv > 0 && (this.goodRuns = (this.goodRuns || 0) + 1) >= 8) {
+        lv--;
+        this.goodRuns = 0;
+      }
+      if (m >= 13) this.goodRuns = 0;
+      if (lv === this.level) return;
+      this.level = lv;
+      try {
+        PP.save.data.settings.gfxLevel = lv;
+        PP.save.store();
+      } catch (e) {
+      }
+      if (this.sun && Q.shadows) this.sun.castShadow = this.levels[lv].sh;
+      this.resize();
     }
     // ---------- montagem da cozinha ----------
     build(s) {
@@ -18375,13 +18415,13 @@ var __async = (__this, __arguments, generator) => {
       this.fogCol = sky[1];
       const hemi = new THREE.HemisphereLight(shade(sky[0], 1.6), sc.ground, this.dark ? 0.06 : 0.5);
       world.add(hemi);
-      const sun = new THREE.DirectionalLight(sc.sun, this.dark ? 0.04 : sc.sunI || 0.62);
+      const sun = this.sun = new THREE.DirectionalLight(sc.sun, this.dark ? 0.04 : sc.sunI || 0.62);
       sun.position.set(k.w * 0.5 - 4, 14, k.h * 0.5 + 7);
       sun.target.position.set(k.w / 2, 0, k.h / 2);
       world.add(sun);
       world.add(sun.target);
       if (Q.shadows) {
-        sun.castShadow = true;
+        sun.castShadow = this.levels[this.level].sh;
         const sz = Math.max(k.w, k.h) * 0.75 + 2, c = sun.shadow.camera;
         c.left = -sz;
         c.right = sz;
@@ -18389,7 +18429,7 @@ var __async = (__this, __arguments, generator) => {
         c.bottom = -sz;
         c.near = 1;
         c.far = 40;
-        sun.shadow.mapSize.set(2048, 2048);
+        sun.shadow.mapSize.set(1024, 1024);
         sun.shadow.bias = -8e-4;
         sun.shadow.normalBias = 0.02;
       }
@@ -18888,6 +18928,8 @@ var __async = (__this, __arguments, generator) => {
     // ---------- quadro ----------
     draw(s, preview) {
       if (this.lost) return;
+      if (!preview && s.state === "playing" && !s.paused) this.tune();
+      else this.lastT = 0;
       const k = s.kitchen, r2 = this.r2d;
       this.frame++;
       const w = PP.data.worlds && PP.data.worlds[s.def.world];
@@ -19899,6 +19941,10 @@ var __async = (__this, __arguments, generator) => {
         console.warn("3D indispon\xEDvel", e);
         app.has3d = false;
       }
+    }
+    if (r === app.r2d && app.r2d.maxDpr) {
+      app.r2d.maxDpr = 0;
+      app.r2d.resize();
     }
     cv3.style.display = r === app.r2d ? "none" : "block";
     document.getElementById("vignette").style.display = r !== app.r2d && !PP.isTV ? "block" : "none";

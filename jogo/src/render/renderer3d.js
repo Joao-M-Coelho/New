@@ -682,6 +682,11 @@
       this.v = new THREE.Vector3();
       this.items = new Map(); this.frame = 0; this.vfx = [];
       this.lost = false;
+      // Qualidade automática: começa no nível salvo e cai se os quadros ficarem lentos.
+      this.levels = [{ pr: 1.5, sh: true }, { pr: 1, sh: true }, { pr: 1, sh: false }, { pr: 0.75, sh: false }, { pr: 0.6, sh: false }];
+      let lv = 0; try { lv = +(PP.save.data.settings.gfxLevel || 0); } catch (e) { lv = 0; }
+      this.level = Q.low ? 3 : Math.max(0, Math.min(this.levels.length - 1, lv || 0));
+      this.ft = [];
       canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; if (this.onLost) this.onLost(); });
       this.resize();
       window.addEventListener('resize', () => this.resize());
@@ -710,11 +715,31 @@
     }
     resize() {
       this.W = this.cv.clientWidth || window.innerWidth; this.H = this.cv.clientHeight || window.innerHeight;
-      this.gl.setPixelRatio(Q.low ? 0.75 : Math.min(2, window.devicePixelRatio || 1));
+      const L = this.levels[this.level];
+      this.gl.setPixelRatio(Math.min(L.pr, window.devicePixelRatio || 1));
+      this.r2d.maxDpr = L.pr >= 1.5 ? 1.5 : 1; this.r2d.resize();
       this.gl.setSize(this.W, this.H, false);
       this.fitKey = null;
     }
     dispose() { this.gl.dispose(); }
+    // Mede o tempo entre quadros durante a partida e ajusta resolução e sombras.
+    tune() {
+      const now = performance.now();
+      if (this.lastT) { const d = now - this.lastT; if (d < 1000) this.ft.push(d); }
+      this.lastT = now;
+      if (this.ft.length < 60) return;
+      const m = this.ft.slice().sort((a, b) => a - b)[Math.floor(this.ft.length / 2)];
+      this.ft = [];
+      let lv = this.level;
+      if (m > 21 && lv < this.levels.length - 1) lv = Math.min(this.levels.length - 1, lv + (m > 40 ? 2 : 1));
+      else if (m < 13 && lv > 0 && (this.goodRuns = (this.goodRuns || 0) + 1) >= 8) { lv--; this.goodRuns = 0; }
+      if (m >= 13) this.goodRuns = 0;
+      if (lv === this.level) return;
+      this.level = lv;
+      try { PP.save.data.settings.gfxLevel = lv; PP.save.store(); } catch (e) { /* sem salvar */ }
+      if (this.sun && Q.shadows) this.sun.castShadow = this.levels[lv].sh;
+      this.resize();
+    }
 
     // ---------- montagem da cozinha ----------
     build(s) {
@@ -733,14 +758,14 @@
       // Luz (tinge com a cor do céu de cada mundo).
       const hemi = new THREE.HemisphereLight(shade(sky[0], 1.6), sc.ground, this.dark ? 0.06 : 0.5);
       world.add(hemi);
-      const sun = new THREE.DirectionalLight(sc.sun, this.dark ? 0.04 : sc.sunI || 0.62);
+      const sun = (this.sun = new THREE.DirectionalLight(sc.sun, this.dark ? 0.04 : sc.sunI || 0.62));
       sun.position.set(k.w * 0.5 - 4, 14, k.h * 0.5 + 7); sun.target.position.set(k.w / 2, 0, k.h / 2);
       world.add(sun); world.add(sun.target);
       if (Q.shadows) {
-        sun.castShadow = true;
+        sun.castShadow = this.levels[this.level].sh;
         const sz = Math.max(k.w, k.h) * 0.75 + 2, c = sun.shadow.camera;
         c.left = -sz; c.right = sz; c.top = sz; c.bottom = -sz; c.near = 1; c.far = 40;
-        sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.02;
+        sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.02;
       }
       const fill = new THREE.DirectionalLight(shade(sky[0], 1.4), this.dark ? 0.02 : 0.22);
       fill.position.set(k.w + 6, 6, -4); world.add(fill);
@@ -1117,6 +1142,7 @@
     // ---------- quadro ----------
     draw(s, preview) {
       if (this.lost) return;
+      if (!preview && s.state === 'playing' && !s.paused) this.tune(); else this.lastT = 0;
       const k = s.kitchen, r2 = this.r2d;
       this.frame++;
       const w = PP.data.worlds && PP.data.worlds[s.def.world];
