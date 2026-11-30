@@ -130,6 +130,35 @@ const assert = (c, m) => { if (!c) throw new Error(m); };
     const x = await T(() => PP.app.session.players[1].x);
     assert(x > 3.2, 'x ' + x);
   });
+  await test('controle de videogame ligado no celular do P4 move, pega e pausa', async () => {
+    const P = phones[3];
+    await P.evaluate(() => {
+      const mk = () => ({ id: 'Teste', connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) });
+      window.FAKE = [mk()]; navigator.getGamepads = () => window.FAKE;
+    });
+    await until(P, () => document.getElementById('stick-hint').textContent.includes('Controle'));
+    const before = await T(() => PP.app.session.players.map((p) => [p.x, p.y]));
+    await P.evaluate(() => { FAKE[0].axes[0] = 1; });
+    await tv.waitForTimeout(500);
+    await P.evaluate(() => { FAKE[0].axes[0] = 0; });
+    await tv.waitForTimeout(200);
+    const after = await T(() => PP.app.session.players.map((p) => [p.x, p.y]));
+    const moved = after.map((a, i) => Math.hypot(a[0] - before[i][0], a[1] - before[i][1]) > 0.3);
+    assert(moved.join() === 'false,false,false,true', 'moveram: ' + moved.join());
+    await T(() => { const p = PP.app.session.players[3]; Object.assign(p, { x: 1.5, y: 1.5, fx: 0, fy: -1, vx: 0, vy: 0 }); if (p.held) p.held = null; });
+    await P.evaluate(() => { FAKE[0].buttons[0].pressed = true; });
+    await P.waitForTimeout(120);
+    await P.evaluate(() => { FAKE[0].buttons[0].pressed = false; });
+    await until(tv, () => PP.app.session.players[3].held && PP.app.session.players[3].held.type === 'tomato');
+    await P.evaluate(() => { FAKE[0].buttons[9].pressed = true; });
+    await until(tv, () => PP.app.session.paused);
+    await P.evaluate(() => { FAKE[0].buttons[9].pressed = false; });
+    await until(P, () => !document.getElementById('ov-msg').hidden);
+    await P.evaluate(() => { FAKE[0].buttons[0].pressed = true; });
+    await until(tv, () => !PP.app.session.paused);
+    await P.evaluate(() => { FAKE[0].buttons[0].pressed = false; });
+    await T(() => { const p = PP.app.session.players[3]; p.held = null; });
+  });
   await test('pausa e continua pelo celular', async () => {
     await phones[3].click('#b-pause');
     await until(tv, () => PP.app.session.paused);

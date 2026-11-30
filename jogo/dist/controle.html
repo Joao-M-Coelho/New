@@ -3368,11 +3368,93 @@ var __async = (__this, __arguments, generator) => {
   bindButton($("b-dash"), () => {
     state.dash++;
   });
+  let touchUse = false, padUse = false;
   bindButton($("b-use"), () => {
+    touchUse = true;
     state.use = true;
   }, () => {
-    state.use = false;
+    touchUse = false;
+    state.use = padUse;
   });
+  let padPrev = [], padMoving = false, padName = "", navRep = 0, navDir = null;
+  function pollPad() {
+    let g = null;
+    try {
+      g = Array.from(navigator.getGamepads ? navigator.getGamepads() : []).find((x) => x && x.connected !== false);
+    } catch (e) {
+      g = null;
+    }
+    if (!g) {
+      if (padName) {
+        padName = "";
+        hint.textContent = "Arraste para andar";
+        document.body.classList.remove("has-pad");
+      }
+      return;
+    }
+    if (!padName) {
+      padName = g.id || "controle";
+      hint.textContent = "\u{1F3AE} Controle conectado";
+      document.body.classList.add("has-pad");
+      buzz([30]);
+    }
+    const b = g.buttons.map((x) => !!(x && (x.pressed || x.value > 0.5)));
+    const just = (i) => b[i] && !padPrev[i];
+    let ax = g.axes[0] || 0, ay = g.axes[1] || 0;
+    if (Math.hypot(ax, ay) < 0.22) ax = ay = 0;
+    if (b[15]) ax = 1;
+    if (b[14]) ax = -1;
+    if (b[13]) ay = 1;
+    if (b[12]) ay = -1;
+    const menu = !$("ov-msg").hidden;
+    if (menu) {
+      const btns = Array.from($("msg-actions").querySelectorAll("button"));
+      const d = ay < -0.6 || ax < -0.6 ? -1 : ay > 0.6 || ax > 0.6 ? 1 : 0, now = performance.now();
+      if (d && (d !== navDir || now > navRep) && btns.length) {
+        const i = btns.indexOf(document.activeElement);
+        btns[i < 0 ? d > 0 ? 0 : btns.length - 1 : (i + d + btns.length) % btns.length].focus();
+        navRep = now + (d !== navDir ? 400 : 180);
+      }
+      navDir = d || null;
+      if (just(0) || just(9)) {
+        const f = btns.includes(document.activeElement) ? document.activeElement : btns[0];
+        if (f) f.click();
+      }
+    } else if (screen === "playing") {
+      if (stickId === null) {
+        if (ax || ay) {
+          state.mx = +ax.toFixed(2);
+          state.my = +ay.toFixed(2);
+          padMoving = true;
+          dirty = true;
+        } else if (padMoving) {
+          state.mx = state.my = 0;
+          padMoving = false;
+          dirty = true;
+        }
+      }
+      if (just(0)) {
+        state.pick++;
+        dirty = true;
+        send(true);
+      }
+      if (just(1)) {
+        state.dash++;
+        dirty = true;
+        send(true);
+      }
+      const u = b[2] || b[3];
+      if (u !== padUse) {
+        padUse = u;
+        state.use = touchUse || padUse;
+        dirty = true;
+        send(true);
+      }
+      if (just(9)) cmd("pause")();
+    }
+    padPrev = b;
+  }
+  window.addEventListener("gamepadconnected", () => pollPad());
   function send(force) {
     if (!connected || !client) return;
     const now = performance.now();
@@ -3383,16 +3465,30 @@ var __async = (__this, __arguments, generator) => {
     dirty = false;
   }
   (function loop() {
+    pollPad();
     send(false);
     requestAnimationFrame(loop);
   })();
-  setInterval(() => send(false), 250);
+  setInterval(() => {
+    pollPad();
+    send(false);
+  }, 250);
   setInterval(() => {
     if (connected && client) client.send({ t: "ping", at: performance.now() });
   }, 2e3);
   function buzz(p) {
     try {
       if (navigator.vibrate) navigator.vibrate(p);
+    } catch (e) {
+    }
+    try {
+      const g = padName && Array.from(navigator.getGamepads()).find(Boolean), act = g && g.vibrationActuator;
+      if (act && act.playEffect) {
+        const ms = p.filter((_, i) => i % 2 === 0).reduce((a, x) => a + x, 0) * 1.5;
+        const r = act.playEffect("dual-rumble", { duration: ms, strongMagnitude: 0.5, weakMagnitude: 0.7 });
+        if (r && r.catch) r.catch(() => {
+        });
+      }
     } catch (e) {
     }
   }
@@ -3420,7 +3516,9 @@ var __async = (__this, __arguments, generator) => {
     }
   });
   wake();
-  window.PPController = { state, get connected() {
+  window.PPController = { state, get pad() {
+    return padName;
+  }, get connected() {
     return connected;
   }, get screen() {
     return screen;
