@@ -437,13 +437,12 @@
     if (L.hat === 'cap') { add(hp, geo.hemi(), L.hatCol, 0, 0.08, -0.01, 0.215, 0.15, 0.21); box(hp, shade(L.hatCol, 0.85), 0, 0.09, 0.2, 0.2, 0.02, 0.16); }
     if (L.hat === 'beret') { const b = sph(hp, L.hatCol, 0.03, 0.15, -0.01, 0.22, 0.06, 0.2); b.rotation.z = -0.25; }
     if (L.hat === 'beanie') { add(hp, geo.hemi(), L.hatCol, 0, 0.06, -0.01, 0.222, 0.2, 0.21); cylB(hp, shade(L.hatCol, 0.85), 0, 0.03, -0.01, 0.225, 0.06); sph(hp, '#ffffff', 0, 0.28, -0.01, 0.06); }
+    for (const sx of [-1, 1]) box(hp, shade(L.hair, 0.9), sx * 0.07, 0.095, 0.175, 0.06, 0.015, 0.014);
     P.head.add(packed(hp));
     P.eyes = new THREE.Group(); P.eyes.position.set(0, 0.025, 0.165);
     const ep = new THREE.Group();
     for (const sx of [-1, 1]) { sph(ep, '#ffffff', sx * 0.07, 0, 0, 0.042, 0.05, 0.028); sph(ep, '#241812', sx * 0.07, -0.004, 0.018, 0.027, 0.034, 0.02); sph(ep, '#ffffff', sx * 0.07 + 0.01, 0.013, 0.033, 0.01); }
     P.eyes.add(packed(ep)); P.head.add(P.eyes);
-    P.browL = box(P.head, shade(L.hair, 0.9), -0.07, 0.095, 0.175, 0.06, 0.015, 0.014);
-    P.browR = box(P.head, shade(L.hair, 0.9), 0.07, 0.095, 0.175, 0.06, 0.015, 0.014);
     if (!G.smile) G.smile = new THREE.TorusGeometry(1, 0.28, 6, 12, PI);
     P.smile = add(P.head, G.smile, '#7a3328', 0, -0.07, 0.18, 0.037, 0.037, 0.04); P.smile.rotation.z = PI;
     P.mouthO = sph(P.head, '#5a1f1a', 0, -0.085, 0.178, 0.026, 0.032, 0.012); P.mouthO.visible = false;
@@ -1009,7 +1008,7 @@
       const P = c.obj.userData, A = c.A, t = (c.t += dt);
       c.timer = (c.timer || 0) - dt;
       if (c.state === 'happy' && c.timer <= 0) {
-        const seat = A.seats.filter((q) => !q.by)[0];
+        const seat = A.seats.filter((q, i) => !q.by && (!Q.low || i < 4))[0];
         if (seat) { seat.by = c; c.seat = seat; c.state = 'toSeat'; [c.tx, c.tz] = [seat.x, seat.z]; }
         else { c.state = 'leave'; [c.tx, c.tz] = A.exit(c.side, 1.4); }
       }
@@ -1052,8 +1051,6 @@
       P.smile.rotation.z = mad ? 0 : PI; P.smile.position.y = mad ? -0.095 : -0.07;
       P.mouthO.visible = c.state === 'happy' || (seated && Math.sin(t * 3) > 0.6);
       P.smile.visible = !P.mouthO.visible;
-      P.browL.rotation.z = mad ? -0.45 : 0.1; P.browR.rotation.z = mad ? 0.45 : -0.1;
-      P.browL.position.y = P.browR.position.y = c.state === 'happy' ? 0.12 : 0.095;
       P.head.rotation.x = seated ? 0.25 : -0.12;
       P.head.rotation.z = mad ? Math.sin(t * 12) * 0.12 : 0;
       const hy = (seated ? c.seat.y + 0.7 : DECK + 1.1) * 1;

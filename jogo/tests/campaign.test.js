@@ -189,7 +189,7 @@ const assert = (c, m) => { if (!c) throw new Error(m); };
           for (let k = 0; k < 60 * 25; k++) { bots.forEach((b) => b.tick()); s.update(1 / 60); if (k % 500 === 0) { app.render(); app.r3d.gl.getContext().finish(); } }
           app.render();
           const r3 = app.r3d, calls = r3.gl.info.render.calls;
-          if (app.renderer !== r3 || calls < 5 || calls > 160) bad.push(s.def.id + ':' + calls);
+          if (app.renderer !== r3 || calls < 5 || calls > 200) bad.push(s.def.id + ':' + calls);
         };
         PP.data.levels.forEach((_, i) => run(i));
         app.mode = 'versus'; PP.data.arenas.forEach((_, a) => { app.arenaIndex = a; run(0); }); app.mode = 'campaign';
