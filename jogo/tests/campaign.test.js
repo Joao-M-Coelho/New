@@ -160,6 +160,18 @@ const assert = (c, m) => { if (!c) throw new Error(m); };
     const title = await ev(() => document.getElementById('res-title').textContent);
     assert(/venceu|Empate/.test(title), 'título ' + title);
   });
+  await test('mira: entre a caixa e o balcão, segurando tomate, solta no balcão', async () => {
+    await start('1-1');
+    await ev(() => { const s = PP.app.session, p = s.players[0]; Object.assign(p, { x: 1.9, y: 1.35, fx: 0, fy: -1, vx: 0, vy: 0 }); p.held = PP.items.ingredient('tomato'); window.IN.pick = true; });
+    await step(1 / 60); await ev(() => { window.IN.pick = false; });
+    const r = await ev(() => { const s = PP.app.session; return { held: !!s.players[0].held, counter: s.kitchen.tile(2, 0).item && s.kitchen.tile(2, 0).item.type }; });
+    assert(!r.held && r.counter === 'tomato', JSON.stringify(r));
+  });
+  await test('mira: na borda do bloco, encostado na bancada, alcança a da frente', async () => {
+    await start('1-1');
+    const r = await ev(() => { const s = PP.app.session, p = s.players[0]; Object.assign(p, { x: 3.03, y: 1.31, fx: 0.15, fy: -0.99 }); const t = PP.interaction.pickTarget(p, s); return t && [t.x, t.y, t.type]; });
+    assert(r && r[1] === 0 && (r[0] === 3 || r[0] === 2), JSON.stringify(r));
+  });
   await test('sem erros de JavaScript', async () => { assert(!errors.length, errors.join(' | ')); });
   await browser.close(); srv.close();
   const fail = results.filter((r) => !r).length;

@@ -63,7 +63,7 @@
       this.room(k);
       const targets = new Map();
       if (s.state === 'playing') for (const p of s.players) {
-        const t = PP.interaction.target(p, k);
+        const t = PP.interaction.pickTarget(p, s);
         if (t) { if (!targets.has(t)) targets.set(t, []); targets.get(t).push(p.look.body); }
       }
       const overlays = [];

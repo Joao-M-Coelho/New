@@ -6029,20 +6029,35 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
   const STATIONS = ["stove", "fryer", "oven"];
   const STATION_NAME = { stove: "fog\xE3o", fryer: "fritadeira", oven: "forno" };
   const X = PP.interaction = {
-    // Bloco em frente: eixo dominante da direção; se for chão, tenta o outro eixo.
-    target(p, k) {
-      const tx = Math.floor(p.x), ty = Math.floor(p.y);
-      const ax = Math.abs(p.fx), ay = Math.abs(p.fy);
-      const primary = ax >= ay ? [Math.sign(p.fx), 0] : [0, Math.sign(p.fy)];
-      const secondary = ax >= ay ? [0, Math.sign(p.fy)] : [Math.sign(p.fx), 0];
+    // Mira: mede a distância das "mãos" (um pouco à frente do corpo) até cada bancada vizinha
+    // e ordena pelas mais perto e mais de frente. Diagonais só quando as mãos estão quase nelas.
+    candidates(p, k) {
+      const hx = p.x + p.fx * 0.55, hy = p.y + p.fy * 0.55, tx = Math.floor(p.x), ty = Math.floor(p.y);
       const ok = (t) => t && t.type !== "floor" && t.type !== "void" && !t.blocked;
-      const t1 = k.tile(tx + primary[0], ty + primary[1]);
-      if (ok(t1)) return t1;
-      if (Math.min(ax, ay) > 0.3) {
-        const t2 = k.tile(tx + secondary[0], ty + secondary[1]);
-        if (ok(t2)) return t2;
+      const out = [];
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        if (!dx && !dy) continue;
+        const t = k.tile(tx + dx, ty + dy);
+        if (!ok(t)) continue;
+        const qx = Math.max(t.x, Math.min(hx, t.x + 1)), qy = Math.max(t.y, Math.min(hy, t.y + 1));
+        const d = Math.hypot(hx - qx, hy - qy);
+        const vx = t.x + 0.5 - p.x, vy = t.y + 0.5 - p.y, dot = (vx * p.fx + vy * p.fy) / (Math.hypot(vx, vy) || 1);
+        if (dot < 0.2 || d > (dx && dy ? 0.25 : 0.6)) continue;
+        out.push({ t, score: d - dot * 0.3 });
       }
-      return null;
+      return out.sort((a, b) => a.score - b.score).map((c) => c.t);
+    },
+    target(p, k) {
+      return X.candidates(p, k)[0] || null;
+    },
+    // Entre as bancadas ao alcance, prefere a que aceita a ação (ex.: tábua em vez de caixa).
+    pickTarget(p, s) {
+      const c = X.candidates(p, s.kitchen);
+      return c.find((t) => X.describeTile(p, t, s).pickOn) || c[0] || null;
+    },
+    useTarget(p, s) {
+      const c = X.candidates(p, s.kitchen);
+      return c.find((t) => X.describeTile(p, t, s).useOn) || c[0] || null;
     },
     // O que este bloco aceita receber nas mãos vazias de cima?
     accepts(t, h) {
@@ -6051,7 +6066,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
       return t.type === "counter" || t.type === "belt";
     },
     pick(p, s) {
-      const t = X.target(p, s.kitchen);
+      const t = X.pickTarget(p, s);
       const h = p.held, items = I();
       if (!t) {
         if (h) s.deny(p.x, p.y - 0.6, "Coloque num balc\xE3o");
@@ -6294,7 +6309,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
       p.working = null;
       if (p.held && p.held.kind === "extinguisher") return X.spray(p, s, dt);
       if (p.held) return;
-      const t = X.target(p, s.kitchen);
+      const t = X.useTarget(p, s);
       if (!t || busy.has(t) || t.fire) return;
       if (t.type === "board" && t.item && t.item.kind === "ingredient" && t.item.state === "whole") {
         const def = PP.data.ingredients[t.item.type];
@@ -6334,8 +6349,21 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
     },
     // Descreve, sem alterar nada, o que cada botão faria agora (para o controle no celular).
     describe(p, s) {
+      const h = p.held, playing = s.state === "playing";
+      const t = playing ? X.pickTarget(p, s) : null, tu = playing ? X.useTarget(p, s) : null;
+      const a = t ? X.describeTile(p, t, s) : { pick: h ? "Soltar" : "Pegar", pickOn: false };
+      const b = tu ? X.describeTile(p, tu, s) : { use: "Usar", useOn: false };
+      let pick = a.pick, pickOn = a.pickOn, use = b.use, useOn = b.useOn;
+      if (h && h.kind === "extinguisher") {
+        use = "Apagar";
+        useOn = true;
+      }
+      if (pick.length > 22) pick = pick.slice(0, 22);
+      return { pick, pickOn, use, useOn, held: X.heldName(h), heldColor: X.heldColor(h) };
+    },
+    // O que cada botão faria com esta bancada (sem alterar nada).
+    describeTile(p, t, s) {
       const items = I(), h = p.held;
-      const t = s.state === "playing" ? X.target(p, s.kitchen) : null;
       let pick = h ? "Soltar" : "Pegar", pickOn = false, use = "Usar", useOn = false;
       if (t && t.fire && !(!h && t.item && t.item.kind === "extinguisher")) pick = "Apague o fogo";
       else if (t && t.fire) {
@@ -6422,12 +6450,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
           useOn = true;
         }
       }
-      if (h && h.kind === "extinguisher") {
-        use = "Apagar";
-        useOn = true;
-      }
-      if (pick.length > 22) pick = pick.slice(0, 22);
-      return { pick, pickOn, use, useOn, held: X.heldName(h), heldColor: X.heldColor(h) };
+      return { pick, pickOn, use, useOn };
     },
     ingName(type, state) {
       const d = PP.data.ingredients[type];
@@ -7990,7 +8013,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
       this.room(k);
       const targets = /* @__PURE__ */ new Map();
       if (s.state === "playing") for (const p of s.players) {
-        const t = PP.interaction.target(p, k);
+        const t = PP.interaction.pickTarget(p, s);
         if (t) {
           if (!targets.has(t)) targets.set(t, []);
           targets.get(t).push(p.look.body);
