@@ -15,6 +15,7 @@
     cyl: (n = 20) => G['c' + n] || (G['c' + n] = new THREE.CylinderGeometry(1, 1, 1, Q.low ? Math.min(n, 12) : n)),
     tube: () => G.tube || (G.tube = new THREE.CylinderGeometry(1, 1, 1, Q.low ? 14 : 22, 1, true)),
     cone: (n = 10) => G['k' + n] || (G['k' + n] = new THREE.CylinderGeometry(0, 1, 1, n)),
+    sphL: () => G.sphL || (G.sphL = new THREE.SphereGeometry(1, Q.low ? 8 : 10, Q.low ? 6 : 7)),
     sph: () => G.sph || (G.sph = new THREE.SphereGeometry(1, Q.low ? 12 : 18, Q.low ? 9 : 14)),
     hemi: () => G.hemi || (G.hemi = new THREE.SphereGeometry(1, Q.low ? 12 : 18, Q.low ? 6 : 9, 0, PI * 2, 0, PI / 2)),
     torus: () => G.torus || (G.torus = new THREE.TorusGeometry(1, 0.13, 8, Q.low ? 18 : 28)),
@@ -49,7 +50,8 @@
   // Caixa apoiada pela base (y = chão da peça).
   const boxB = (p, m, x, y, z, w, h, d, ry) => add(p, geo.box(), m, x, y + h / 2, z, w, h, d, ry);
   const cylB = (p, m, x, y, z, r, h, n) => add(p, geo.cyl(n), m, x, y + h / 2, z, r, h, r);
-  const sph = (p, m, x, y, z, rx, ry, rz) => add(p, geo.sph(), m, x, y, z, rx, ry == null ? rx : ry, rz == null ? rx : rz);
+  let LOSEG = false; // cenário e clientes usam esferas com menos faces
+  const sph = (p, m, x, y, z, rx, ry, rz) => add(p, LOSEG ? geo.sphL() : geo.sph(), m, x, y, z, rx, ry == null ? rx : ry, rz == null ? rx : rz);
 
   function shade(hex, f) {
     const c = new THREE.Color(hex);
@@ -672,7 +674,7 @@
     }
     constructor(r2d, canvas) {
       Q.low = !!PP.isTV || /[?&]gfx=low/.test(location.search) || !!(PP.app && PP.app.gfx === '3dl');
-      Q.shadows = !Q.low;
+      Q.shadows = false; // sombras em tempo real custam quase metade do quadro: usamos sombras pintadas e manchas sob os personagens
       this.r2d = r2d; this.cv = canvas;
       this.gl = new THREE.WebGLRenderer({ canvas, antialias: !Q.low, powerPreference: 'high-performance', alpha: false, preserveDrawingBuffer: !!(PP.app && PP.app.test) });
       this.gl.shadowMap.enabled = Q.shadows;
@@ -683,9 +685,9 @@
       this.items = new Map(); this.frame = 0; this.vfx = [];
       this.lost = false;
       // Qualidade automática: começa no nível salvo e cai se os quadros ficarem lentos.
-      this.levels = [{ pr: 1.5, sh: true }, { pr: 1, sh: true }, { pr: 1, sh: false }, { pr: 0.75, sh: false }, { pr: 0.6, sh: false }];
-      let lv = 0; try { lv = +(PP.save.data.settings.gfxLevel || 0); } catch (e) { lv = 0; }
-      this.level = Q.low ? (PP.isTV ? 3 : 2) : Math.max(0, Math.min(this.levels.length - 1, lv || 0));
+      this.levels = [{ pr: 1.25, sh: false }, { pr: 1, sh: false }, { pr: 0.85, sh: false }, { pr: 0.7, sh: false }, { pr: 0.6, sh: false }];
+      let lv = 0; try { lv = +(PP.save.data.settings.gfxLv || 0); } catch (e) { lv = 0; }
+      this.level = Q.low ? (PP.isTV ? 3 : 1) : Math.max(0, Math.min(this.levels.length - 1, lv || 0));
       this.ft = [];
       canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; if (this.onLost) this.onLost(); });
       this.resize();
@@ -717,7 +719,7 @@
       this.W = this.cv.clientWidth || window.innerWidth; this.H = this.cv.clientHeight || window.innerHeight;
       const L = this.levels[this.level];
       this.gl.setPixelRatio(Math.min(L.pr, window.devicePixelRatio || 1));
-      this.r2d.maxDpr = L.pr >= 1.5 ? 1.5 : 1; this.r2d.resize();
+      this.r2d.maxDpr = L.pr >= 1.25 ? 1.25 : 1; this.r2d.resize();
       this.gl.setSize(this.W, this.H, false);
       this.fitKey = null;
     }
@@ -741,7 +743,7 @@
       }
       if (lv === this.level) return;
       this.level = lv;
-      try { PP.save.data.settings.gfxLevel = lv; PP.save.store(); } catch (e) { /* sem salvar */ }
+      try { PP.save.data.settings.gfxLv = lv; PP.save.store(); } catch (e) { /* sem salvar */ }
       if (this.sun && Q.shadows) this.sun.castShadow = this.levels[lv].sh;
       this.resize();
     }
@@ -792,7 +794,7 @@
       this.anchors = this.anchorsFor(s, k);
       this.anchors.forEach((A) => A && this.buildTerrace(env, A, sc));
       this.crowd = new Map(); this.others = [];
-      sc.build(env, k, r);
+      LOSEG = true; sc.build(env, k, r); LOSEG = false;
       const envM = merge(env, false);
       envM.traverse((o) => { if (o.isMesh) o.receiveShadow = false; });
       world.add(envM);
@@ -821,6 +823,7 @@
     buildStatic(k) {
       const th = this.theme, g = new THREE.Group(), lanes = (k.def.cars || []).map((c) => c.row);
       this.fx = new Map();
+      const floorTop = [];
       const fa = th.floorA || '#f0e4cd', fb = th.floorB || '#e5d4b6', wall = th.wall || '#33465a';
       // Base da maquete.
       boxB(g, shade(wall, 0.7), k.w / 2, -0.62, k.h / 2 - 0.02, k.w + 0.6, 0.32, k.h + 0.66).userData.noCast = true;
@@ -837,13 +840,46 @@
         let col = (x + y) % 2 ? fa : fb;
         if (t.ice) col = (x + y) % 2 ? '#d7ecf8' : '#c6e3f3';
         if (lanes.includes(y)) col = '#4a4f57';
-        const f = boxB(g, t.ice ? mat(col, { shiny: 90 }) : col, x + 0.5, -0.3, y + 0.5, 1, 0.3, 1);
-        f.userData.noCast = true;
+        // Piso: só a face de cima (com sombra pintada nos cantos); lateral só na beira dos vãos.
+        const nearVoid = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => { const n = k.tile(x + dx, y + dy); return n && n.type === 'void'; });
+        if (nearVoid) boxB(g, shade(col, 0.8), x + 0.5, -0.3, y + 0.5, 1, 0.296, 1).userData.noCast = true;
+        if (t.type === 'floor') floorTop.push([x, y, col]);
         if (lanes.includes(y)) boxB(g, '#e8e4d6', x + 0.35, 0, y + 0.5, 0.4, 0.004, 0.07).userData.noCast = true;
         if (t.type !== 'floor') this.station(t, g);
         else if (t.portal) this.portalFx(t);
       }
-      return merge(g, Q.shadows);
+      const out = merge(g, Q.shadows);
+      out.add(this.floorAO(k, floorTop));
+      return out;
+    }
+    // Sombra de contato "pintada" nos vértices do piso: escurece perto de balcões e paredes (custo zero por quadro).
+    floorAO(k, tops) {
+      const solid = (x, y) => { if (y < 0 || x < 0 || x >= k.w) return true; if (y >= k.h) return false; const t = k.tiles[y][x]; return t.type !== 'floor' && t.type !== 'void'; };
+      const occ = (cx, cy) => {
+        let n = 0;
+        if (solid(cx - 1, cy - 1)) n += 0.8; if (solid(cx, cy - 1)) n += 1; if (solid(cx - 1, cy)) n += 1.2; if (solid(cx, cy)) n += 1;
+        return 1 - Math.min(4, n) * 0.085;
+      };
+      const pos = new Float32Array(tops.length * 18), col = new Float32Array(tops.length * 18), nor = new Float32Array(tops.length * 18);
+      const c = new THREE.Color();
+      tops.forEach(([x, y, hex], i) => {
+        c.set(hex);
+        const v = [[x, y], [x, y + 1], [x + 1, y], [x + 1, y], [x, y + 1], [x + 1, y + 1]];
+        v.forEach(([vx, vz], j) => {
+          const o = (i * 6 + j) * 3, f = occ(vx, vz);
+          pos[o] = vx; pos[o + 1] = 0; pos[o + 2] = vz;
+          nor[o + 1] = 1;
+          col[o] = c.r * f; col[o + 1] = c.g * f; col[o + 2] = c.b * f;
+        });
+      });
+      const bg = new THREE.BufferGeometry();
+      bg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      bg.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+      bg.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      bg.computeBoundingSphere();
+      const m = new THREE.Mesh(bg, this.floorMat || (this.floorMat = new THREE.MeshLambertMaterial({ vertexColors: true })));
+      m.userData.own = true; m.receiveShadow = Q.shadows;
+      return m;
     }
     counterBase(g, t, front, top) {
       const cx = t.x + 0.5, cz = t.y + 0.5;
@@ -1017,7 +1053,7 @@
             const side = Math.random() < 0.5 ? -1 : 1, [x, z] = A.exit(side, 1.4);
             const look = randomLook(Math.random, s.def.world);
             c = { A, side, group: gi, order: o, look, x, z, ang: 0, walkT: 0, blink: Math.random() * 3, state: 'wait', t: Math.random() * 9, parts: PP.recipes.list(o.recipe) };
-            c.obj = customer(look); shadowAll(c.obj, false); this.dyn.add(c.obj);
+            LOSEG = true; c.obj = customer(look); LOSEG = false; shadowAll(c.obj, false); this.dyn.add(c.obj);
             c.shadow = add(this.dyn, geo.plane(), mat('#000000', { basic: true, map: this.blob, opacity: 0.999 }), x, DECK + 0.01, z, 0.7, 1, 0.7);
             this.crowd.set(o, c);
           }
@@ -1290,8 +1326,12 @@
           this.dyn.add(c.obj);
         }
         const P = c.obj.userData, t = s.elapsed;
-        c.obj.position.set(p.x, 0, p.y);
-        c.shadow.position.set(p.x, 0.006, p.y);
+        // posição entre o passo anterior e o atual (movimento suave em qualquer taxa de quadros)
+        const al = PP.app && PP.app.alpha != null ? PP.app.alpha : 1;
+        const jump = p.ox == null || Math.abs(p.x - p.ox) + Math.abs(p.y - p.oy) > 0.6;
+        const px = jump ? p.x : p.ox + (p.x - p.ox) * al, py = jump ? p.y : p.oy + (p.y - p.oy) * al;
+        c.obj.position.set(px, 0, py);
+        c.shadow.position.set(px, 0.006, py);
         const ang = Math.atan2(p.fx, p.fy);
         let d = ang - (c.ang == null ? ang : c.ang);
         while (d > PI) d -= 2 * PI; while (d < -PI) d += 2 * PI;
@@ -1334,7 +1374,7 @@
         // poeira do dash e dos passos
         if (p.dashT > 0 && Math.random() < 0.6) this.puff(p.x - p.fx * 0.2, 0.05, p.y - p.fy * 0.2, '#d8cdbd', 0.09);
         else if (!Q.low && p.moving && stride > 0.97 && Math.random() < 0.35) this.puff(p.x, 0.03, p.y, '#e2d8c8', 0.05);
-        if (this.lamps[i]) { this.lamps[i].intensity = 1.5 * (1 + Math.sin(t * 7) * 0.03); this.lamps[i].position.set(p.x, 1.4, p.y); }
+        if (this.lamps[i]) { this.lamps[i].intensity = 1.5 * (1 + Math.sin(t * 7) * 0.03); this.lamps[i].position.set(px, 1.4, py); }
       });
       for (let i = s.players.length; i < this.chefs.length; i++) if (this.chefs[i]) { this.dyn.remove(this.chefs[i].obj); this.dyn.remove(this.chefs[i].shadow); this.chefs[i] = null; }
     }
@@ -1387,7 +1427,8 @@
           shadowAll(o, Q.shadows);
           this.dyn.add(o); this.carObjs.set(c, o);
         }
-        o.position.set(c.x, 0, c.y); o.rotation.y = c.dir > 0 ? 0 : PI;
+        const al = PP.app && PP.app.alpha != null ? PP.app.alpha : 1;
+        o.position.set(c.ox == null ? c.x : c.ox + (c.x - c.ox) * al, 0, c.y); o.rotation.y = c.dir > 0 ? 0 : PI;
       }
       this.carObjs.forEach((o, c) => { if (!seen.has(c)) { this.dyn.remove(o); this.carObjs.delete(c); } });
     }

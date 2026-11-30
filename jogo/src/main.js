@@ -63,6 +63,8 @@
     const s = app.session;
     if (s && !app.preview) {
       if (app.input.pausePressed() && s.state !== 'ended') app.setPaused(!s.paused);
+      for (const p of s.players) { p.ox = p.x; p.oy = p.y; }
+      for (const c of s.cars || []) c.ox = c.x;
       s.update(dt);
     } else if (s) s.updateFx(dt);
     PP.UI.pollPads();
@@ -92,6 +94,7 @@
       const maxSteps = PP.isTV ? 3 : 6;
       while (acc >= STEP && n < maxSteps) { app.step(STEP); acc -= STEP; n++; }
       if (acc > STEP * 3) acc = 0; // TV atrasada: não tenta recuperar tudo (evita trancos em cadeia)
+      app.alpha = acc / STEP; // quanto do próximo passo já passou: o desenho interpola as posições
       // Com menu, pausa ou resultado na frente, a cozinha quase não muda: desenha ~2x por segundo.
       const s = app.session, idle = !s || app.preview || s.paused || s.state === 'ended';
       if (!idle || now - lastDraw > 500) { app.render(); lastDraw = now; }
