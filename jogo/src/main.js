@@ -2,7 +2,7 @@
 (function () {
   const PP = window.PP;
   const params = new URLSearchParams(location.search);
-  PP.isTV = /SMART-TV|SmartTV|Tizen|Web0S|WebOS|NetCast|BRAVIA|HbbTV|AFT|CrKey|GoogleTV|Android TV|\bTV\b/i.test(navigator.userAgent);
+  PP.isTV = /SMART-TV|SmartTV|Tizen|Web0S|WebOS|NetCast|BRAVIA|HbbTV|AFT|CrKey|GoogleTV|Android TV|MIBOX|MiTV|Mi Box|TV Box|\bTV\b/i.test(navigator.userAgent);
   const app = (PP.app = {
     test: params.has('test'), showFps: params.has('fps'),
     input: new PP.Input(),
