@@ -104,7 +104,6 @@
 </style>
 <canvas id="game3d" style="display:none"></canvas>
 <canvas id="game" aria-label="Cozinha do jogo"></canvas>
-<div id="vignette" style="display:none;position:fixed;top:0;right:0;bottom:0;left:0;pointer-events:none;background:radial-gradient(ellipse at 50% 55%, rgba(0,0,0,0) 58%, rgba(10,8,30,0.32) 100%)"></div>
 
 <div id="menu" class="screen">
   <div class="card">
@@ -18282,13 +18281,13 @@ var __async = (__this, __arguments, generator) => {
       }
     }
     constructor(r2d, canvas) {
-      Q.low = !!PP.isTV || /[?&]gfx=low/.test(location.search);
+      Q.low = !!PP.isTV || /[?&]gfx=low/.test(location.search) || !!(PP.app && PP.app.gfx === "3dl");
       Q.shadows = !Q.low;
       this.r2d = r2d;
       this.cv = canvas;
       this.gl = new THREE.WebGLRenderer({ canvas, antialias: !Q.low, powerPreference: "high-performance", alpha: false, preserveDrawingBuffer: !!(PP.app && PP.app.test) });
       this.gl.shadowMap.enabled = Q.shadows;
-      this.gl.shadowMap.type = THREE.PCFSoftShadowMap;
+      this.gl.shadowMap.type = THREE.PCFShadowMap;
       this.scene = new THREE.Scene();
       this.camera = new THREE.PerspectiveCamera(36, 1, 0.5, 200);
       this.v = new THREE.Vector3();
@@ -18303,7 +18302,7 @@ var __async = (__this, __arguments, generator) => {
       } catch (e) {
         lv = 0;
       }
-      this.level = Q.low ? 3 : Math.max(0, Math.min(this.levels.length - 1, lv || 0));
+      this.level = Q.low ? PP.isTV ? 3 : 2 : Math.max(0, Math.min(this.levels.length - 1, lv || 0));
       this.ft = [];
       canvas.addEventListener("webglcontextlost", (e) => {
         e.preventDefault();
@@ -18372,16 +18371,20 @@ var __async = (__this, __arguments, generator) => {
         if (d < 1e3) this.ft.push(d);
       }
       this.lastT = now;
-      if (this.ft.length < 60) return;
+      if (this.ft.length < 45) return;
       const m = this.ft.slice().sort((a, b) => a - b)[Math.floor(this.ft.length / 2)];
       this.ft = [];
       let lv = this.level;
       if (m > 21 && lv < this.levels.length - 1) lv = Math.min(this.levels.length - 1, lv + (m > 40 ? 2 : 1));
-      else if (m < 13 && lv > 0 && (this.goodRuns = (this.goodRuns || 0) + 1) >= 8) {
-        lv--;
-        this.goodRuns = 0;
+      if (m > 30 && lv === this.levels.length - 1 && !this.hinted && PP.app && PP.app.session) {
+        this.hinted = true;
+        const st = PP.save.data.settings;
+        if (!st.gfx && !Q.low) {
+          st.gfx = "3dl";
+          PP.save.store();
+          PP.app.session.banner("Computador lento: na pr\xF3xima vez abre em 3D leve", "#ffe066");
+        } else PP.app.session.banner("Lento? No menu: Gr\xE1ficos \u2192 simples", "#ffe066");
       }
-      if (m >= 13) this.goodRuns = 0;
       if (lv === this.level) return;
       this.level = lv;
       try {
@@ -18723,7 +18726,7 @@ var __async = (__this, __arguments, generator) => {
             const look = randomLook(Math.random, s.def.world);
             c = { A, side, group: gi, order: o, look, x, z, ang: 0, walkT: 0, blink: Math.random() * 3, state: "wait", t: Math.random() * 9, parts: PP.recipes.list(o.recipe) };
             c.obj = customer(look);
-            shadowAll(c.obj, Q.shadows);
+            shadowAll(c.obj, false);
             this.dyn.add(c.obj);
             c.shadow = add(this.dyn, geo.plane(), mat("#000000", { basic: true, map: this.blob, opacity: 0.999 }), x, DECK + 0.01, z, 0.7, 1, 0.7);
             this.crowd.set(o, c);
@@ -19487,13 +19490,14 @@ var __async = (__this, __arguments, generator) => {
       this.updateArena();
       this.app.difficulty = PP.save.data.settings.difficulty || (this.app.test ? "normal" : "easy");
       const gfxLabel = () => {
-        $("btn-gfx").textContent = "Gr\xE1ficos: " + (!this.app.has3d ? "simples (sem 3D)" : this.app.gfx === "3d" ? "3D" : "simples");
+        $("btn-gfx").textContent = "Gr\xE1ficos: " + (!this.app.has3d ? "simples (sem 3D)" : { "3d": "3D", "3dl": "3D leve", "2d": "simples" }[this.app.gfx] || "3D");
       };
       tap($("btn-gfx"), () => {
         if (!this.app.has3d) return;
-        this.app.setGfx(this.app.gfx === "3d" ? "2d" : "3d");
-        PP.save.data.settings.gfx = this.app.gfx;
+        const next = { "3d": "3dl", "3dl": "2d", "2d": "3d" }[this.app.gfx] || "3d";
+        PP.save.data.settings.gfx = next;
         PP.save.store();
+        this.app.setGfx(next);
         gfxLabel();
       });
       gfxLabel();
@@ -19927,9 +19931,16 @@ var __async = (__this, __arguments, generator) => {
   app.setGfx = (g) => {
     app.gfx = g;
     let r = app.r2d;
-    if (g === "3d" && app.has3d) {
+    if (app.r3d && (g === "3d" || g === "3dl") && g !== app.r3dMode) {
+      PP.save.data.settings.gfx = g;
+      PP.save.store();
+      location.reload();
+      return;
+    }
+    if ((g === "3d" || g === "3dl") && app.has3d) {
       try {
         if (!app.r3d) {
+          app.r3dMode = g;
           app.r3d = new PP.Renderer3D(app.r2d, cv3);
           app.r3d.onLost = () => {
             app.has3d = false;
@@ -19947,12 +19958,11 @@ var __async = (__this, __arguments, generator) => {
       app.r2d.resize();
     }
     cv3.style.display = r === app.r2d ? "none" : "block";
-    document.getElementById("vignette").style.display = r !== app.r2d && !PP.isTV ? "block" : "none";
     app.renderer = r;
     if (app.session) app.render();
   };
   const forced = params.get("gfx");
-  app.setGfx(forced ? forced === "2d" ? "2d" : "3d" : app.test ? "2d" : PP.save.data.settings.gfx || "3d");
+  app.setGfx(forced ? forced === "2d" ? "2d" : forced === "low" ? "3dl" : "3d" : app.test ? "2d" : PP.save.data.settings.gfx || "3d");
   app.makeSession = (levelIndex, players, seed) => new PP.Session({
     def: app.mode === "versus" ? PP.data.arenas[app.arenaIndex] : PP.data.levels[levelIndex],
     players,

@@ -20,20 +20,21 @@
   app.setGfx = (g) => {
     app.gfx = g;
     let r = app.r2d;
-    if (g === '3d' && app.has3d) {
+    // 3D normal e 3D leve usam materiais diferentes: a troca entre eles recarrega a página.
+    if (app.r3d && (g === '3d' || g === '3dl') && g !== app.r3dMode) { PP.save.data.settings.gfx = g; PP.save.store(); location.reload(); return; }
+    if ((g === '3d' || g === '3dl') && app.has3d) {
       try {
-        if (!app.r3d) { app.r3d = new PP.Renderer3D(app.r2d, cv3); app.r3d.onLost = () => { app.has3d = false; app.setGfx('2d'); }; }
+        if (!app.r3d) { app.r3dMode = g; app.r3d = new PP.Renderer3D(app.r2d, cv3); app.r3d.onLost = () => { app.has3d = false; app.setGfx('2d'); }; }
         r = app.r3d;
       } catch (e) { console.warn('3D indisponível', e); app.has3d = false; }
     }
     if (r === app.r2d && app.r2d.maxDpr) { app.r2d.maxDpr = 0; app.r2d.resize(); }
     cv3.style.display = r === app.r2d ? 'none' : 'block';
-    document.getElementById('vignette').style.display = r !== app.r2d && !PP.isTV ? 'block' : 'none';
     app.renderer = r;
     if (app.session) app.render();
   };
   const forced = params.get('gfx');
-  app.setGfx(forced ? (forced === '2d' ? '2d' : '3d') : app.test ? '2d' : PP.save.data.settings.gfx || '3d');
+  app.setGfx(forced ? (forced === '2d' ? '2d' : forced === 'low' ? '3dl' : '3d') : app.test ? '2d' : PP.save.data.settings.gfx || '3d');
 
   app.makeSession = (levelIndex, players, seed) => new PP.Session({
     def: app.mode === 'versus' ? PP.data.arenas[app.arenaIndex] : PP.data.levels[levelIndex], players, looks: app.looks, input: app.input, audio: app.audio,

@@ -39,11 +39,12 @@
       tap($('btn-arena'), () => { this.app.arenaIndex = (this.app.arenaIndex + 1) % PP.data.arenas.length; this.updateArena(); });
       this.updateArena();
       this.app.difficulty = PP.save.data.settings.difficulty || (this.app.test ? 'normal' : 'easy');
-      const gfxLabel = () => { $('btn-gfx').textContent = 'Gráficos: ' + (!this.app.has3d ? 'simples (sem 3D)' : this.app.gfx === '3d' ? '3D' : 'simples'); };
+      const gfxLabel = () => { $('btn-gfx').textContent = 'Gráficos: ' + (!this.app.has3d ? 'simples (sem 3D)' : { '3d': '3D', '3dl': '3D leve', '2d': 'simples' }[this.app.gfx] || '3D'); };
       tap($('btn-gfx'), () => {
         if (!this.app.has3d) return;
-        this.app.setGfx(this.app.gfx === '3d' ? '2d' : '3d');
-        PP.save.data.settings.gfx = this.app.gfx; PP.save.store(); gfxLabel();
+        const next = { '3d': '3dl', '3dl': '2d', '2d': '3d' }[this.app.gfx] || '3d';
+        PP.save.data.settings.gfx = next; PP.save.store();
+        this.app.setGfx(next); gfxLabel();
       });
       gfxLabel();
       const diffLabel = () => { $('btn-diff').textContent = 'Dificuldade: ' + PP.difficulty().name; };

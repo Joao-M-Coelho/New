@@ -671,12 +671,12 @@
       try { const c = document.createElement('canvas'); return !!(window.WebGLRenderingContext && (c.getContext('webgl') || c.getContext('experimental-webgl'))); } catch (e) { return false; }
     }
     constructor(r2d, canvas) {
-      Q.low = !!PP.isTV || /[?&]gfx=low/.test(location.search);
+      Q.low = !!PP.isTV || /[?&]gfx=low/.test(location.search) || !!(PP.app && PP.app.gfx === '3dl');
       Q.shadows = !Q.low;
       this.r2d = r2d; this.cv = canvas;
       this.gl = new THREE.WebGLRenderer({ canvas, antialias: !Q.low, powerPreference: 'high-performance', alpha: false, preserveDrawingBuffer: !!(PP.app && PP.app.test) });
       this.gl.shadowMap.enabled = Q.shadows;
-      this.gl.shadowMap.type = THREE.PCFSoftShadowMap;
+      this.gl.shadowMap.type = THREE.PCFShadowMap;
       this.scene = new THREE.Scene();
       this.camera = new THREE.PerspectiveCamera(36, 1, 0.5, 200);
       this.v = new THREE.Vector3();
@@ -685,7 +685,7 @@
       // Qualidade automática: começa no nível salvo e cai se os quadros ficarem lentos.
       this.levels = [{ pr: 1.5, sh: true }, { pr: 1, sh: true }, { pr: 1, sh: false }, { pr: 0.75, sh: false }, { pr: 0.6, sh: false }];
       let lv = 0; try { lv = +(PP.save.data.settings.gfxLevel || 0); } catch (e) { lv = 0; }
-      this.level = Q.low ? 3 : Math.max(0, Math.min(this.levels.length - 1, lv || 0));
+      this.level = Q.low ? (PP.isTV ? 3 : 2) : Math.max(0, Math.min(this.levels.length - 1, lv || 0));
       this.ft = [];
       canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; if (this.onLost) this.onLost(); });
       this.resize();
@@ -727,13 +727,18 @@
       const now = performance.now();
       if (this.lastT) { const d = now - this.lastT; if (d < 1000) this.ft.push(d); }
       this.lastT = now;
-      if (this.ft.length < 60) return;
+      if (this.ft.length < 45) return;
       const m = this.ft.slice().sort((a, b) => a - b)[Math.floor(this.ft.length / 2)];
       this.ft = [];
       let lv = this.level;
       if (m > 21 && lv < this.levels.length - 1) lv = Math.min(this.levels.length - 1, lv + (m > 40 ? 2 : 1));
-      else if (m < 13 && lv > 0 && (this.goodRuns = (this.goodRuns || 0) + 1) >= 8) { lv--; this.goodRuns = 0; }
-      if (m >= 13) this.goodRuns = 0;
+      // Só desce (subir e descer de novo dá trancos: trocar sombra recompila tudo).
+      if (m > 30 && lv === this.levels.length - 1 && !this.hinted && PP.app && PP.app.session) {
+        this.hinted = true;
+        const st = PP.save.data.settings;
+        if (!st.gfx && !Q.low) { st.gfx = '3dl'; PP.save.store(); PP.app.session.banner('Computador lento: na próxima vez abre em 3D leve', '#ffe066'); }
+        else PP.app.session.banner('Lento? No menu: Gráficos → simples', '#ffe066');
+      }
       if (lv === this.level) return;
       this.level = lv;
       try { PP.save.data.settings.gfxLevel = lv; PP.save.store(); } catch (e) { /* sem salvar */ }
@@ -1012,7 +1017,7 @@
             const side = Math.random() < 0.5 ? -1 : 1, [x, z] = A.exit(side, 1.4);
             const look = randomLook(Math.random, s.def.world);
             c = { A, side, group: gi, order: o, look, x, z, ang: 0, walkT: 0, blink: Math.random() * 3, state: 'wait', t: Math.random() * 9, parts: PP.recipes.list(o.recipe) };
-            c.obj = customer(look); shadowAll(c.obj, Q.shadows); this.dyn.add(c.obj);
+            c.obj = customer(look); shadowAll(c.obj, false); this.dyn.add(c.obj);
             c.shadow = add(this.dyn, geo.plane(), mat('#000000', { basic: true, map: this.blob, opacity: 0.999 }), x, DECK + 0.01, z, 0.7, 1, 0.7);
             this.crowd.set(o, c);
           }
