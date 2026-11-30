@@ -38,6 +38,14 @@
       tap($('btn-versus'), () => { if (this.players < 2) this.setPlayers(2); this.app.mode = 'versus'; this.start(); });
       tap($('btn-arena'), () => { this.app.arenaIndex = (this.app.arenaIndex + 1) % PP.data.arenas.length; this.updateArena(); });
       this.updateArena();
+      this.app.difficulty = PP.save.data.settings.difficulty || (this.app.test ? 'normal' : 'easy');
+      const diffLabel = () => { $('btn-diff').textContent = 'Dificuldade: ' + PP.difficulty().name; };
+      tap($('btn-diff'), () => {
+        this.app.difficulty = this.app.difficulty === 'easy' ? 'normal' : 'easy';
+        PP.save.data.settings.difficulty = this.app.difficulty; PP.save.store();
+        diffLabel(); this.updateRecord(); this.renderTV();
+      });
+      diffLabel();
       tap($('btn-tv-exit'), () => { PP.remote.close(); this.menu(); });
       tap($('btn-tv-start'), () => this.startTV());
       tap($('btn-tv-level'), () => this.cycleLevel());
@@ -139,7 +147,7 @@
       this.renderLevels();
       const def = PP.data.levels[this.app.levelIndex];
       const rec = PP.save.record(def.id, this.players);
-      const th = def.stars[this.players];
+      const th = PP.starsFor(def, this.players);
       $('level-record').textContent = rec.best ? `Recorde: ${rec.best} pts · ${'★'.repeat(rec.stars)}${'☆'.repeat(3 - rec.stars)}` : 'Sem recorde ainda';
       $('level-goals').textContent = `Metas (${this.players} ${this.players > 1 ? 'jogadores' : 'jogador'}): ★ ${th[0]}  ·  ★★ ${th[1]}  ·  ★★★ ${th[2]}`;
     },
@@ -195,7 +203,7 @@
       }).join('');
       const lv = PP.data.levels[this.app.levelIndex];
       const n = Math.max(1, R.count());
-      const th = lv.stars[n];
+      const th = PP.starsFor(lv, n);
       $('tv-level').textContent = `Fase ${lv.id} · ${lv.name}  ·  metas ★ ${th[0]} · ★★ ${th[1]} · ★★★ ${th[2]}`;
       let status = msg || '';
       if (!status) status = R.error ? R.error : !R.ready ? 'Abrindo a sala...' : R.count() ? `${R.count()} ${R.count() > 1 ? 'jogadores prontos' : 'jogador pronto'}. Aperte Começar na TV ou no celular.` : 'Esperando celulares...';

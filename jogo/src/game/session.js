@@ -115,7 +115,7 @@
       this.timeLeft = 0; this.state = 'ended';
       for (const p of this.players) { p.vx = p.vy = 0; p.working = null; }
       const n = this.players.length;
-      const th = this.def.stars[n] || this.def.stars[1];
+      const th = PP.starsFor(this.def, n);
       const stars = th.filter((v) => this.score >= v).length;
       this.result = { score: this.score, stars, thresholds: th, players: n, stats: { ...this.stats }, level: this.def };
       if (this.teams) { this.result.versus = this.teams.map((t) => ({ score: t.score, delivered: t.stats.delivered, failed: t.stats.failed })); this.result.stars = 0; }

@@ -6,14 +6,16 @@
     // ledger: quem recebe pontos e estatísticas (a sessão, ou um time no versus).
     constructor(session, def, players, ledger, rng) {
       this.s = session; this.L = ledger || session; this.rng = rng || session.rng; this.cfg = def.orders; this.recipes = def.recipes;
-      this.interval = this.cfg.interval[players] || this.cfg.interval[1];
+      const D = PP.difficulty();
+      this.interval = (this.cfg.interval[players] || this.cfg.interval[1]) * D.interval;
+      this.expire = this.cfg.expire * D.expire;
       this.list = []; this.timer = this.interval; this.combo = 0;
     }
     start() { for (let i = 0; i < this.cfg.initial; i++) this.spawn(); }
     spawn() {
       if (this.list.length >= this.cfg.max) return;
       const r = this.recipes[Math.floor(this.rng() * this.recipes.length)];
-      this.list.push({ id: nextId++, recipe: r, total: this.cfg.expire, left: this.cfg.expire, flash: 0, born: this.s.elapsed });
+      this.list.push({ id: nextId++, recipe: r, total: this.expire, left: this.expire, flash: 0, born: this.s.elapsed });
       this.s.sfx('order');
     }
     update(dt) {
@@ -21,11 +23,11 @@
       for (let i = this.list.length - 1; i >= 0; i--) {
         if (this.list[i].left > 0) continue;
         this.list.splice(i, 1);
-        const pen = PP.data.scoring.expirePenalty;
+        const pen = Math.round(PP.data.scoring.expirePenalty * PP.difficulty().penalty);
         this.L.score = Math.max(0, this.L.score - pen);
         this.combo = 0; this.L.stats.failed++;
         this.s.sfx('fail');
-        this.s.banner('Pedido perdido  −' + pen, '#ff6b4a');
+        this.s.banner(pen ? 'Pedido perdido  −' + pen : 'Pedido perdido', '#ff6b4a');
         this.s.shake = 0.3;
       }
       this.timer -= dt;

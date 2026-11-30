@@ -31,7 +31,21 @@
   PP.data.cooking = { pot: PP.data.containers.pot, washTime: 1.8 };
   // Incêndio: recipiente queimado na estação pega fogo; o fogo se espalha até ser apagado.
   PP.data.fire = { igniteAfter: 4, spreadEvery: 7, extinguishTime: 0.9, reach: 2.2, noSpread: ['sink', 'pass', 'return'] };
-  PP.data.scoring = { expirePenalty: 10, maxTip: 8, maxCombo: 4 };
+  PP.data.scoring = { expirePenalty: 5, maxTip: 8, maxCombo: 4 };
+  // Dificuldade: "Tranquila" (padrão) dá mais tempo aos pedidos, menos pedidos e metas menores.
+  PP.data.difficulties = {
+    easy: { name: 'Tranquila', expire: 1.5, interval: 1.2, stars: 0.65, penalty: 0 },
+    normal: { name: 'Normal', expire: 1, interval: 1, stars: 1, penalty: 1 },
+  };
+  PP.difficulty = () => {
+    const app = PP.app, id = (app && app.difficulty) || 'easy';
+    return PP.data.difficulties[id] || PP.data.difficulties.easy;
+  };
+  // Metas de estrela já ajustadas à dificuldade (arredondadas de 10 em 10).
+  PP.starsFor = (def, players) => {
+    const th = def.stars[players] || def.stars[1], f = PP.difficulty().stars;
+    return th.map((v) => Math.max(10, Math.round((v * f) / 10) * 10));
+  };
   PP.data.player = {
     radius: 0.3, speed: 4.6, accel: 30, decel: 40,
     dashSpeed: 11, dashTime: 0.14, dashCooldown: 0.5, bump: 2.2,

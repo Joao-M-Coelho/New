@@ -252,7 +252,8 @@ function assert(c, msg) { if (!c) throw new Error(msg); }
     await advance(0.2);
     const s = await state();
     assert(s.stats.failed === before.stats.failed + 1, 'não contou perdido');
-    assert(s.score === Math.max(0, before.score - 10), `pontos ${before.score}→${s.score}`);
+    const pen = await ev(() => Math.round(PP.data.scoring.expirePenalty * PP.difficulty().penalty));
+    assert(s.score === Math.max(0, before.score - pen), `pontos ${before.score}→${s.score} (penalidade ${pen})`);
     assert(s.combo === 0, 'combo não quebrou');
   });
   await test('fila de pedidos repõe pedidos e respeita o máximo', async () => {
