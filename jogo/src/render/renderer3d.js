@@ -376,6 +376,82 @@
     return root;
   }
 
+  // ---------- clientes ----------
+  const DECK = -0.22; // altura da calçada dos clientes
+  const CUST = {
+    skin: ['#f1c7a1', '#8d5b3a', '#c98e62', '#f3d2b6', '#a8704a', '#e7b892', '#5e3a24'],
+    shirt: ['#e24b3b', '#3b7fc4', '#2f9e6e', '#f2a531', '#8e5cc4', '#d9467a', '#2bb3b1', '#f6d05a', '#ffffff', '#4a5568'],
+    pants: ['#2f3a56', '#4a3b30', '#3a3f47', '#6b5a8a', '#2a5a5a'],
+    hair: ['#2b1a10', '#5a2d1c', '#a0522d', '#d9b45a', '#1f1612', '#c8c8c8', '#7a3b14'],
+    styles: ['short', 'long', 'curly', 'bob', 'pony', 'bald', 'spiky', 'short'],
+    hats: [null, null, null, 'cap', 'beret', 'beanie'],
+  };
+  function randomLook(r, world) {
+    const pick = (a) => a[Math.floor(r() * a.length)];
+    return {
+      skin: pick(CUST.skin), shirt: pick(CUST.shirt), pants: pick(CUST.pants), hair: pick(CUST.hair), style: pick(CUST.styles),
+      hat: world === 3 ? 'beanie' : pick(CUST.hats), hatCol: pick(CUST.shirt), scarf: world === 3 ? pick(CUST.shirt) : null,
+      size: r() < 0.18 ? 0.78 : 0.92 + r() * 0.12,
+    };
+  }
+  function customer(L) {
+    const root = new THREE.Group(), body = new THREE.Group();
+    root.add(body);
+    const P = { body };
+    for (const side of [-1, 1]) {
+      const leg = new THREE.Group(), lp = new THREE.Group();
+      leg.position.set(side * 0.085, 0.2, 0);
+      cylB(lp, L.pants, 0, -0.14, 0, 0.056, 0.15);
+      sph(lp, '#2a2420', 0, -0.155, 0.025, 0.064, 0.045, 0.09);
+      leg.add(packed(lp)); body.add(leg);
+      P[side < 0 ? 'legL' : 'legR'] = leg;
+    }
+    P.torso = new THREE.Group(); body.add(P.torso);
+    const tp = new THREE.Group();
+    sph(tp, L.shirt, 0, 0.38, 0, 0.2, 0.23, 0.18);
+    sph(tp, L.pants, 0, 0.25, 0, 0.19, 0.06, 0.17);
+    if (L.scarf) { add(tp, geo.torus(), L.scarf, 0, 0.57, 0, 0.11, 0.11, 0.35).rotation.x = PI / 2; box(tp, L.scarf, 0.06, 0.47, 0.13, 0.06, 0.16, 0.03); }
+    else sph(tp, shade(L.shirt, 0.85), 0, 0.57, 0.04, 0.1, 0.04, 0.09);
+    P.torso.add(packed(tp));
+    for (const side of [-1, 1]) {
+      const arm = new THREE.Group(), ap = new THREE.Group();
+      arm.position.set(side * 0.19, 0.52, 0);
+      add(ap, geo.cyl(10), L.shirt, 0, -0.08, 0, 0.05, 0.16, 0.05);
+      sph(ap, L.skin, 0, -0.19, 0, 0.058);
+      arm.add(packed(ap)); arm.rotation.z = side * 0.12;
+      P.torso.add(arm); P[side < 0 ? 'armL' : 'armR'] = arm;
+    }
+    P.head = new THREE.Group(); P.head.position.y = 0.78; P.torso.add(P.head);
+    const hp = new THREE.Group(), st = L.style;
+    sph(hp, L.skin, 0, 0, 0, 0.21, 0.19, 0.19);
+    for (const sx of [-1, 1]) sph(hp, L.skin, sx * 0.205, -0.01, 0, 0.038, 0.048, 0.033);
+    sph(hp, shade(L.skin, 0.92), 0, -0.025, 0.19, 0.028, 0.025, 0.025);
+    for (const sx of [-1, 1]) sph(hp, '#ff8f8f', sx * 0.12, -0.065, 0.155, 0.035, 0.022, 0.02);
+    if (st !== 'bald') sph(hp, L.hair, 0, 0.05, -0.035, 0.215, 0.18, 0.18);
+    else for (const sx of [-1, 1]) sph(hp, L.hair, sx * 0.17, 0.0, -0.08, 0.06, 0.08, 0.1);
+    if (st === 'curly') for (let i = 0; i < 10; i++) { const a = -2.6 + i * 0.58; sph(hp, L.hair, Math.sin(a) * 0.19, 0.1 - Math.abs(Math.cos(a)) * 0.03, -Math.cos(a) * 0.16, 0.075); }
+    if (st === 'long') sph(hp, L.hair, 0, -0.13, -0.1, 0.2, 0.22, 0.12);
+    if (st === 'bob') sph(hp, L.hair, 0, -0.02, -0.035, 0.23, 0.17, 0.18);
+    if (st === 'pony') { sph(hp, L.hair, 0, 0.02, -0.24, 0.07, 0.1, 0.07); sph(hp, L.hair, 0, -0.09, -0.26, 0.05, 0.08, 0.05); }
+    if (st === 'spiky') for (let i = -2; i <= 2; i++) { const c = add(hp, geo.cone(6), L.hair, i * 0.06, 0.19, 0.06, 0.045, 0.1, 0.045); c.rotation.x = 0.5; c.rotation.z = -i * 0.25; }
+    if (L.hat === 'cap') { add(hp, geo.hemi(), L.hatCol, 0, 0.08, -0.01, 0.215, 0.15, 0.21); box(hp, shade(L.hatCol, 0.85), 0, 0.09, 0.2, 0.2, 0.02, 0.16); }
+    if (L.hat === 'beret') { const b = sph(hp, L.hatCol, 0.03, 0.15, -0.01, 0.22, 0.06, 0.2); b.rotation.z = -0.25; }
+    if (L.hat === 'beanie') { add(hp, geo.hemi(), L.hatCol, 0, 0.06, -0.01, 0.222, 0.2, 0.21); cylB(hp, shade(L.hatCol, 0.85), 0, 0.03, -0.01, 0.225, 0.06); sph(hp, '#ffffff', 0, 0.28, -0.01, 0.06); }
+    P.head.add(packed(hp));
+    P.eyes = new THREE.Group(); P.eyes.position.set(0, 0.025, 0.165);
+    const ep = new THREE.Group();
+    for (const sx of [-1, 1]) { sph(ep, '#ffffff', sx * 0.07, 0, 0, 0.042, 0.05, 0.028); sph(ep, '#241812', sx * 0.07, -0.004, 0.018, 0.027, 0.034, 0.02); sph(ep, '#ffffff', sx * 0.07 + 0.01, 0.013, 0.033, 0.01); }
+    P.eyes.add(packed(ep)); P.head.add(P.eyes);
+    P.browL = box(P.head, shade(L.hair, 0.9), -0.07, 0.095, 0.175, 0.06, 0.015, 0.014);
+    P.browR = box(P.head, shade(L.hair, 0.9), 0.07, 0.095, 0.175, 0.06, 0.015, 0.014);
+    if (!G.smile) G.smile = new THREE.TorusGeometry(1, 0.28, 6, 12, PI);
+    P.smile = add(P.head, G.smile, '#7a3328', 0, -0.07, 0.18, 0.037, 0.037, 0.04); P.smile.rotation.z = PI;
+    P.mouthO = sph(P.head, '#5a1f1a', 0, -0.085, 0.178, 0.026, 0.032, 0.012); P.mouthO.visible = false;
+    body.scale.setScalar(L.size);
+    root.userData = P;
+    return root;
+  }
+
   // ---------- junta peças estáticas por material (menos chamadas de desenho) ----------
   // Peças de cor lisa viram uma malha só, com a cor gravada em cada vértice.
   const VC = new Map();
@@ -514,6 +590,7 @@
     },
   };
   // Pontos livres em volta da cozinha (fundo e laterais), longe das pistas dos carros.
+  let AVOID = [];
   function spots(k, r, n, opt) {
     const lanes = (k.def.cars || []).map((c) => c.row + 0.5), out = [];
     for (let tries = 0; out.length < n && tries < n * 30; tries++) {
@@ -522,6 +599,7 @@
       if (side === 'back') { x = -4 + r() * (k.w + 8); z = -(opt.near || 1.4) - r() * (opt.far || 5); }
       else { const d = 1.3 + r() * (opt.side || 4); x = side === 'L' ? -d : k.w + d; z = -0.5 + r() * (k.h - (opt.tall ? 1.2 : 0)); }
       if (lanes.some((l) => Math.abs(z - l) < 1.1 && side !== 'back')) continue;
+      if (AVOID.some((b) => x > b[0] - 0.8 && x < b[2] + 0.8 && z > b[1] - 0.8 && z < b[3] + 0.8)) continue;
       if (out.some((p) => Math.hypot(p[0] - x, p[1] - z) < (opt.gap || 1.2))) continue;
       out.push([x, z, side]);
     }
@@ -555,7 +633,7 @@
       for (const [x, z] of spots(k, r, 6, { back: 0.3, side: 3, tall: true, gap: 1.6 })) { boxB(g, '#4a3d5c', x, GR, z, 0.5, 0.15, 0.5); cylB(g, '#5a4a70', x, GR + 0.15, z, 0.16, 1.3); boxB(g, '#4a3d5c', x, GR + 1.45, z, 0.45, 0.12, 0.45); P3.candle(g, x, GR + 1.57, z); }
       for (const [x, z] of spots(k, r, 7, { back: 0.2, side: 3.5, gap: 1.2 })) (r() < 0.5 ? P3.tomb(g, x, z, (r() - 0.5) * 0.4) : P3.deadTree(g, x, z, 0.9 + r() * 0.5));
     } },
-    5: { sky: ['#384a8c', '#f5a37c'], ground: '#262b36', groundY: -9, sun: '#ffb98a', amb: null, build(g, k, r) {
+    5: { deck: '#8a8580', sky: ['#384a8c', '#f5a37c'], ground: '#262b36', groundY: -9, sun: '#ffb98a', amb: null, build(g, k, r) {
       const cols = ['#6b6670', '#7a6a62', '#5d6470', '#736e66'];
       for (const [x, z] of spots(k, r, 10, { back: 0.45, side: 3.5, gap: 2.6, near: 2.2 })) P3.roofBlock(g, r, x, z, 2 + r() * 1.2, 2 + r() * 1.2, GR - r() * 1.4, cols[Math.floor(r() * 4)]);
       for (let x = -8; x < k.w + 8; x += 1.8 + r() * 1.5) P3.building(g, r, x, -9 - r() * 3, 1.6 + r(), 6 + r() * 6, 1.6, '#2e3448', '#262a38', '#ffd98a');
@@ -681,6 +759,10 @@
         boxB(env, '#4a4f57', (x0 + x1) / 2, GR, row + 0.5, x1 - x0, -GR, 1);
         for (let x = x0 + 0.5; x < x1; x += 1) boxB(env, '#e8e4d6', x, 0, row + 0.5, 0.4, 0.004, 0.07);
       }
+      AVOID = [];
+      this.anchors = this.anchorsFor(s, k);
+      this.anchors.forEach((A) => A && this.buildTerrace(env, A, sc));
+      this.crowd = new Map(); this.others = [];
       sc.build(env, k, r);
       const envM = merge(env, false);
       envM.traverse((o) => { if (o.isMesh) o.receiveShadow = false; });
@@ -852,6 +934,149 @@
     }
     sigOf(k) { let s = ''; for (let y = 0; y < k.h; y++) for (let x = 0; x < k.w; x++) { const t = k.tiles[y][x]; s += t.type + (t.ice ? 'i' : '') + ','; } return s; }
 
+    // Calçada/píer do lado de fora de cada janela de entrega: fila de clientes e mesinhas.
+    anchorsFor(s, k) {
+      const groups = s.teams ? s.teams.map((t) => t.orders) : [s.orders];
+      return groups.map((ord) => {
+        const ps = k.all().filter((t) => t.type === 'pass' && (!s.teams || s.ordersFor(t) === ord));
+        if (!ps.length) return null;
+        const p = ps[Math.floor(ps.length / 2)];
+        const opts = [[p.x, -1, 0], [k.w - 1 - p.x, 1, 0], [p.y, 0, -1], [k.h - 1 - p.y, 0, 1]].sort((a, b) => a[0] - b[0] || (a[2] < 0 ? 1 : -1));
+        const [dist, dx, dz] = opts[0], px = -dz, pz = dx;
+        const off = dist + 0.5 + 0.3 + 0.6;
+        const bx = p.x + 0.5 + dx * off, bz = p.y + 0.5 + dz * off;
+        const at = (d, q) => [bx + dx * d + px * q, bz + dz * d + pz * q];
+        const A = { dx, dz, px, pz, bx, bz, at, seats: [] };
+        A.slot = (i) => at(Math.floor(i / 2) * 0.85, i % 2 ? 0.42 : -0.42);
+        return A;
+      });
+    }
+    buildTerrace(env, A, sc) {
+      const deck = sc.deck || '#c49a6c', top = DECK, bottom = sc.groundY || GR - 0.25;
+      const c0 = A.at(-0.6, -8.5), c1 = A.at(4.6, 8.5);
+      const x0 = Math.min(c0[0], c1[0]), x1 = Math.max(c0[0], c1[0]), z0 = Math.min(c0[1], c1[1]), z1 = Math.max(c0[1], c1[1]);
+      boxB(env, deck, (x0 + x1) / 2, bottom, (z0 + z1) / 2, x1 - x0, top - bottom, z1 - z0);
+      for (let q = -8.25; q < 8.5; q += 0.5) { const [x, z] = A.at(2, q); boxB(env, shade(deck, 0.9), x, top, z, A.dx ? 5.2 : 0.03, 0.004, A.dx ? 0.03 : 5.2); }
+      AVOID.push([x0, z0, x1, z1]);
+      const cols = ['#e24b3b', '#3b7fc4', '#2f9e6e', '#f2a531'];
+      [-4.6, -2.5, 2.5, 4.6].forEach((q, i) => {
+        const [tx, tz] = A.at(3.4, q);
+        cylB(env, '#5a4636', tx, top, tz, 0.05, 0.5);
+        cylB(env, '#f4efe6', tx, top + 0.5, tz, 0.36, 0.04);
+        cylB(env, '#5a4636', tx, top + 1.0 - 0.45, tz, 0.025, 0.9);
+        add(env, geo.cone(8), cols[i], tx, top + 1.55, tz, 0.75, 0.32, 0.75).rotation.x = PI;
+        for (const sd of [-1, 1]) {
+          const cx = tx + A.px * sd * 0.62, cz = tz + A.pz * sd * 0.62;
+          boxB(env, '#8a5a3a', cx, top + 0.27, cz, 0.32, 0.05, 0.32);
+          for (const [lx, lz] of [[-0.13, -0.13], [0.13, -0.13], [-0.13, 0.13], [0.13, 0.13]]) boxB(env, '#5a3b26', cx + lx, top, cz + lz, 0.04, 0.27, 0.04);
+          boxB(env, '#8a5a3a', cx + A.px * sd * 0.15, top + 0.32, cz + A.pz * sd * 0.15, A.dx ? 0.32 : 0.05, 0.34, A.dx ? 0.05 : 0.32);
+          A.seats.push({ x: cx, z: cz, y: top + 0.3, ang: Math.atan2(-A.px * sd, -A.pz * sd), tx: tx - A.px * sd * 0.18, tz: tz - A.pz * sd * 0.18, by: null });
+        }
+      });
+      A.exit = (side, d) => A.at(d, side * 9.5);
+    }
+    updateCrowd(s, dt) {
+      const A0 = this.anchors;
+      if (!A0) return;
+      const groups = s.teams ? s.teams.map((t) => t.orders) : s.orders ? [s.orders] : [];
+      groups.forEach((ord, gi) => {
+        const A = A0[gi];
+        if (!A) return;
+        ord.list.forEach((o, idx) => {
+          let c = this.crowd.get(o);
+          if (!c) {
+            const side = Math.random() < 0.5 ? -1 : 1, [x, z] = A.exit(side, 1.4);
+            const look = randomLook(Math.random, s.def.world);
+            c = { A, side, group: gi, order: o, look, x, z, ang: 0, walkT: 0, blink: Math.random() * 3, state: 'wait', t: Math.random() * 9, parts: PP.recipes.list(o.recipe) };
+            c.obj = customer(look); shadowAll(c.obj, Q.shadows); this.dyn.add(c.obj);
+            c.shadow = add(this.dyn, geo.plane(), mat('#000000', { basic: true, map: this.blob, opacity: 0.999 }), x, DECK + 0.01, z, 0.7, 1, 0.7);
+            this.crowd.set(o, c);
+          }
+          [c.tx, c.tz] = A.slot(idx);
+        });
+      });
+      this.crowd.forEach((c, o) => {
+        if (groups[c.group] && groups[c.group].list.includes(o)) return;
+        this.crowd.delete(o);
+        c.state = o.left <= 0 ? 'angry' : 'happy'; c.timer = o.left <= 0 ? 1.1 : 0.9;
+        this.others.push(c);
+      });
+      const all = Array.from(this.crowd.values()).concat(this.others);
+      for (const c of all) this.stepCustomer(c, s, dt);
+      this.others = this.others.filter((c) => !c.gone);
+    }
+    stepCustomer(c, s, dt) {
+      const P = c.obj.userData, A = c.A, t = (c.t += dt);
+      c.timer = (c.timer || 0) - dt;
+      if (c.state === 'happy' && c.timer <= 0) {
+        const seat = A.seats.filter((q) => !q.by)[0];
+        if (seat) { seat.by = c; c.seat = seat; c.state = 'toSeat'; [c.tx, c.tz] = [seat.x, seat.z]; }
+        else { c.state = 'leave'; [c.tx, c.tz] = A.exit(c.side, 1.4); }
+      }
+      if (c.state === 'angry' && c.timer <= 0) { c.state = 'leave'; [c.tx, c.tz] = A.exit(c.side, 1.4); }
+      if (c.state === 'eat' && c.timer <= 0) {
+        if (c.plate) { this.dyn.remove(c.plate); disposeOwn(c.plate); c.plate = null; }
+        c.seat.by = null; c.seat = null; c.state = 'leave'; [c.tx, c.tz] = A.exit(c.side, 2.4);
+      }
+      const still = c.state === 'happy' || c.state === 'angry' || c.state === 'eat';
+      const dx = c.tx - c.x, dz = c.tz - c.z, d = Math.hypot(dx, dz), sp = (c.state === 'leave' && c.angry ? 3 : 2.1) * dt;
+      const moving = !still && d > 0.03;
+      if (moving) { const m = Math.min(1, sp / d); c.x += dx * m; c.z += dz * m; c.walkT += dt * 4.2; c.face = Math.atan2(dx, dz); }
+      else if (c.state === 'toSeat') { c.state = 'eat'; c.timer = 8 + Math.random() * 5; c.face = c.seat.ang; c.x = c.seat.x; c.z = c.seat.z; c.plate = packed(plate({ food: { parts: c.parts } }, false)); c.plate.position.set(c.seat.tx, DECK + 0.55, c.seat.tz); this.dyn.add(c.plate); }
+      else if (c.state === 'leave') { this.dyn.remove(c.obj); this.dyn.remove(c.shadow); disposeOwn(c.obj); c.gone = true; return; }
+      else if (c.state === 'wait') c.face = Math.atan2(-A.dx, -A.dz);
+      if (c.state === 'angry') c.angry = true;
+      // vira suave
+      let da = (c.face || 0) - c.ang;
+      while (da > PI) da -= 2 * PI; while (da < -PI) da += 2 * PI;
+      c.ang += da * Math.min(1, dt * 10);
+      const seated = c.state === 'eat';
+      const L = c.look, w = moving ? Math.sin(c.walkT * PI) : 0;
+      const frac = c.order && c.state === 'wait' ? c.order.left / c.order.total : 1;
+      const jump = c.state === 'happy' ? Math.abs(Math.sin(t * 9)) * 0.22 : c.state === 'angry' ? Math.abs(Math.sin(t * 16)) * 0.05 : 0;
+      c.obj.position.set(c.x, (seated ? c.seat.y - 0.2 * L.size : DECK) + jump + (moving ? Math.abs(w) * 0.04 : 0), c.z);
+      c.obj.rotation.y = c.ang;
+      c.shadow.position.set(c.x, DECK + 0.01, c.z); c.shadow.visible = !seated;
+      P.legL.rotation.x = seated ? -1.5 : w * 0.75; P.legR.rotation.x = seated ? -1.5 : frac < 0.3 && !moving ? -Math.abs(Math.sin(t * 9)) * 0.35 : -w * 0.75;
+      let aL = -w * 0.7, aR = w * 0.7;
+      if (c.state === 'happy') aL = aR = -2.7;
+      else if (c.state === 'angry') { aL = -0.4 + Math.sin(t * 16) * 0.5; aR = -0.4 - Math.sin(t * 16) * 0.5; }
+      else if (seated) { aL = -0.9; aR = -1.1 - Math.max(0, Math.sin(t * 3)) * 0.9; }
+      else if (frac < 0.3) { aL = aR = -0.9; }
+      P.armL.rotation.x = aL; P.armR.rotation.x = aR;
+      P.armL.rotation.z = frac < 0.3 && !seated && c.state === 'wait' ? 0.9 : -0.12; P.armR.rotation.z = frac < 0.3 && !seated && c.state === 'wait' ? -0.9 : 0.12;
+      P.body.position.y = moving ? 0 : Math.sin(t * 2.4) * 0.008;
+      c.blink -= dt; if (c.blink < 0) c.blink = 2 + Math.random() * 4;
+      P.eyes.scale.y = c.blink < 0.12 || c.state === 'happy' ? 0.2 : 1;
+      const mad = c.state === 'angry' || frac < 0.15;
+      P.smile.rotation.z = mad ? 0 : PI; P.smile.position.y = mad ? -0.095 : -0.07;
+      P.mouthO.visible = c.state === 'happy' || (seated && Math.sin(t * 3) > 0.6);
+      P.smile.visible = !P.mouthO.visible;
+      P.browL.rotation.z = mad ? -0.45 : 0.1; P.browR.rotation.z = mad ? 0.45 : -0.1;
+      P.browL.position.y = P.browR.position.y = c.state === 'happy' ? 0.12 : 0.095;
+      P.head.rotation.x = seated ? 0.25 : -0.12;
+      P.head.rotation.z = mad ? Math.sin(t * 12) * 0.12 : 0;
+      const hy = (seated ? c.seat.y + 0.7 : DECK + 1.1) * 1;
+      if (c.state === 'happy' && Math.random() < dt * 14) this.vfx.push({ x: c.x + (Math.random() - 0.5) * 0.3, y: hy, z: c.z, vx: (Math.random() - 0.5) * 0.3, vy: 0.9, vz: 0, g: 0, life: 0.9, max: 0.9, size: 0.07, c: parseColor(Math.random() < 0.5 ? '#ff5c8a' : '#ff9ab8') });
+      if (c.state === 'angry' && Math.random() < dt * 14) this.vfx.push({ x: c.x + (Math.random() - 0.5) * 0.2, y: hy + 0.1, z: c.z, vx: (Math.random() - 0.5) * 0.6, vy: 0.8, vz: 0, g: 0, life: 0.6, max: 0.6, size: 0.08, grow: 0.15, c: parseColor('#6a6a6a'), soft: 0.7 });
+    }
+    // Balão de pensamento com o prato pedido e a paciência em volta.
+    bubbles(s) {
+      if (!this.crowd) return;
+      const r = this.r2d, ctx = r.ctx, T = this.unit || 40;
+      this.crowd.forEach((c) => {
+        if (c.state !== 'wait' || Math.hypot(c.tx - c.x, c.tz - c.z) > 0.6) return;
+        const [x, y] = this.proj(c.x, DECK + 1.45 * c.look.size + 0.2, c.z), R = T * 0.27;
+        const frac = Math.max(0, c.order.left / c.order.total);
+        ctx.fillStyle = 'rgba(255,255,255,0.95)';
+        ctx.beginPath(); ctx.arc(x - R * 0.45, y + R * 1.25, R * 0.16, 0, 7); ctx.fill();
+        ctx.beginPath(); ctx.arc(x, y, R, 0, 7); ctx.fill();
+        ctx.lineWidth = Math.max(2.5, T * 0.05); ctx.lineCap = 'round';
+        ctx.strokeStyle = frac > 0.5 ? '#3dbf8f' : frac > 0.25 ? '#f2a531' : '#e24b3b';
+        ctx.beginPath(); ctx.arc(x, y, R, -PI / 2, -PI / 2 + frac * PI * 2); ctx.stroke(); ctx.lineCap = 'butt';
+        r.plate({ food: { parts: c.parts } }, x, y + R * 0.05, T * 0.5, false);
+      });
+    }
     // ---------- câmera ----------
     fit(k) {
       const top = this.r2d.hudTop || 100, bottom = 58, W = this.W, Hh = this.H;
@@ -865,6 +1090,7 @@
       const pts = [];
       for (const x of [-0.3, k.w + 0.3]) for (const z of [-0.33, k.h + 0.3]) for (const y of [-0.3, 1.0]) pts.push(new THREE.Vector3(x, y, z));
       pts.push(new THREE.Vector3(-0.3, 1.6, -0.33), new THREE.Vector3(k.w + 0.3, 1.6, -0.33));
+      for (const A of this.anchors || []) if (A) { const [x, z] = A.at(0.2, 0); pts.push(new THREE.Vector3(x, 0.9, z)); }
       const aw = 2 * (W - 24) / W, ah = 2 * (Hh - top - bottom) / Hh;
       const bbox = (dist) => {
         cam.position.set(tgt.x, tgt.y + Math.sin(el) * dist, tgt.z + Math.cos(el) * dist);
@@ -971,6 +1197,9 @@
       this.emitAmbient(s, dt);
       this.drawChefs(s, dt);
       this.drawCars(s);
+      const gdt = this.lastS === s ? Math.min(0.1, Math.max(0, s.elapsed - this.lastEl)) : 0;
+      this.lastS = s; this.lastEl = s.elapsed;
+      this.updateCrowd(s, gdt);
       this.drawHighlights(s);
       this.drawParticles(s, dt);
       // remove itens que sumiram
@@ -1206,6 +1435,7 @@
         if (it.kind === 'ingredient' && it.state === 'whole' && it.chop > 0) r.bar(x, y - T * 0.62, it.chop, '#ffd24a');
         else if (it.kind === 'container' && I.state(it) !== 'empty') r.containerBadge(it, I.state(it), x, y, T, s);
       }
+      this.bubbles(s);
       if (s.players.length > 1) {
         ctx.font = `800 ${Math.round(T * 0.2)}px "Baloo 2", "Trebuchet MS", system-ui, sans-serif`; ctx.textAlign = 'center';
         for (const p of s.players) {
